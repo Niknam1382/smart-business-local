@@ -29,6 +29,10 @@ import time
 import traceback
 from dataclasses import dataclass, field
 from typing import Awaitable, Callable, Hashable, Optional
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 OnFlush = Callable[[Hashable, str], Awaitable[None]]
 
@@ -95,6 +99,7 @@ class Debouncer:
             # یه خطا توی پردازش یه مکالمه نباید کل ربات یا مکالمه‌های دیگه
             # رو متوقف کنه. لاگ دقیق‌تر (با زبان/جزئیات کاربر) وظیفه‌ی
             # adapter صدازننده‌ست.
+            logger.warning("خطایِ نادیده‌گرفته‌شده در _flush", exc_info=True)
             traceback.print_exc()
 
     def pending_count(self) -> int:

@@ -1,6 +1,4 @@
-"""رابطِ «پروفایلِ ربات» (N17، نسخه‌ی ۱.۰.۰): پیش‌نمایش، شمارنده، تأییدِ بیوگرافیِ موجود و ذخیره‌ی آیکن — فقط تلگرام."""
-
-from pathlib import Path
+"""رابطِ «پروفایلِ ربات» (N17، نسخه‌ی ۱.۰.۰): پیش‌نمایش، شمارنده و تأییدِ بیوگرافیِ موجود — فقط تلگرام."""
 
 from fake_page import FakePage, collect_text, find, fire
 
@@ -9,7 +7,7 @@ from app.core import bot_profile
 from app.core.bot_manager import BotManagerError
 from app.core.bot_profile import STATUS_NEEDS_CONFIRM, STATUS_OK, STATUS_TOO_LONG, STATUS_UNSUPPORTED, STATUS_UPDATED, SyncReport
 from app.core.settings import AppSettings
-from app.screens import bot_profile_card, common
+from app.screens import bot_profile_card
 
 FA = branding.CREDIT_FA
 SEP = branding.CREDIT_SEPARATOR
@@ -128,17 +126,20 @@ def test_bale_reports_are_ignored_in_the_ui():
     assert find(root, "bio_bale_box") is None and "بله" not in collect_text(root)
 
 
-def test_icon_save_copies_the_real_icon_into_the_data_folder(monkeypatch):
-    from app.core import paths
+def test_no_suggestion_to_use_the_app_icon_as_bot_profile_picture():
+    """۱٫۲٫۳: پیشنهادِ «آیکنِ برنامه را عکسِ پروفایلِ ربات بگذار» برای همیشه حذف شد."""
+    import inspect
 
-    opened = []
-    monkeypatch.setattr(common, "open_folder", lambda p: opened.append(Path(p)) or True)
     _page, root, _s, _ = build()
-    fire(find(root, "bio_icon_save"), "on_click")
-    saved = paths.get_app_data_dir() / "exports" / "smart-business-icon.png"
-    assert saved.is_file() and saved.stat().st_size > 1000 and opened == [saved.parent]
-    assert "smart-business-icon.png" in find(root, "bio_icon_note").value
-    assert bot_profile_card.ICON_SOURCE.is_file()
+    assert find(root, "bio_icon_save") is None and find(root, "bio_icon_note") is None
+    shown = collect_text(root)
+    for phrase in ("آیکن", "عکسِ پروفایل", "عکس پروفایل"):
+        assert phrase not in shown
+    assert not hasattr(bot_profile_card, "ICON_SOURCE")
+    from app import i18n
+
+    source = inspect.getsource(bot_profile_card) + repr(i18n.STRINGS)
+    assert "profile picture" not in source and "smart-business-icon" not in source
 
 
 def test_section_is_part_of_the_bot_experience_screen(tmp_path):

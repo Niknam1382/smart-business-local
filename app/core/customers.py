@@ -21,6 +21,10 @@ from typing import Iterable, Optional
 
 from app.core import jalali
 from app.core.conversations import ConversationStore
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 MAX_NAME = 128
 MAX_USERNAME = 64
@@ -139,6 +143,7 @@ class CustomerStore:
         try:
             return self._orders.customer_stats()
         except Exception:  # noqa: BLE001 — خرابیِ آمار نباید CRM را از کار بندازه
+            logger.warning("خطایِ نادیده‌گرفته‌شده در _stats", exc_info=True)
             return {}
 
     # ---------------------------------------------------------------- ثبت ----

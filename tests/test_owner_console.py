@@ -176,7 +176,7 @@ def test_confirm_deducts_stock_and_sends_invoice_to_the_customers_own_platform(r
     assert handled and "تایید شد" in reply and "فاکتور برای مشتری ارسال شد" in reply and "تهران" in reply
     assert rig.orders.get(oid).status == STATUS_CONFIRMED and rig.products.get(pid).stock_quantity == 3
     [(platform, chat, text, log_history)] = rig.delivered
-    assert (platform, chat, log_history) == ("telegram", "10", True) and "سفارشتون تایید شد" in text and "گوشی" in text
+    assert (platform, chat, log_history) == ("telegram", "10", True) and "سفارشتون تأیید شد" in text and "گوشی" in text
 
 
 def test_confirm_warns_when_customer_message_could_not_be_delivered(rig):
@@ -425,7 +425,7 @@ def test_owner_links_via_messenger_gets_alerts_and_confirms_from_chat(tmp_path, 
         # فرمانِ متنی همچنان کار می‌کند (فقط تبلیغ نمی‌شه) ← مالک از همان چت تایید می‌کنه
         tg.push_message(900, f"/confirm {oid}")
         assert wait_until(lambda: got(tg, 900, "فاکتور برای مشتری ارسال شد"), timeout=20)
-        assert wait_until(lambda: got(tg, 40, "سفارشتون تایید شد"), timeout=20)
+        assert wait_until(lambda: got(tg, 40, "سفارشتون تأیید شد"), timeout=20)
         assert orders.get(oid).status == STATUS_CONFIRMED and products.get(pid).stock_quantity == 3
         assert not any("منتظر تاییدته" in m for m in tg.sent_to(40)), "اعلانِ مالک به چتِ مشتری نمی‌ره"
 
@@ -505,6 +505,6 @@ def test_late_payment_alerts_owner_as_needs_confirm_not_sale(tmp_path, tg, bale,
         assert "بعد از پایان مهلت رزرو" in alert and "/confirm 1" not in alert
         assert wait_until(lambda: "adm:ok:1" in got_buttons(tg, 900, "منتظر تاییدته"), timeout=20)
         assert not got(tg, 900, "فروش جدید"), "پرداخت دیررس «فروش» نیست؛ تصمیم با مالکه"
-        assert wait_until(lambda: got(tg, 40, "بعد از پایان مهلتِ رزرو رسید"), timeout=20), "مشتری هم می‌فهمه"
+        assert wait_until(lambda: got(tg, 40, "بعد از پایانِ مهلتِ رزرو رسید"), timeout=20), "مشتری هم می‌فهمه"
     finally:
         manager.stop(timeout=10)

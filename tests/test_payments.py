@@ -495,7 +495,7 @@ def test_pay_command_refuses_other_methods_expired_paid_and_disabled(tmp_path):
     conn = orders._connection()  # noqa: SLF001
     conn.execute("UPDATE orders SET expires_ts=1 WHERE id=?", (oid,))
     conn.commit()
-    assert "تمام شده" in run(service.handle_pay_command(command(oid, code), client))
+    assert "تموم شده" in run(service.handle_pay_command(command(oid, code), client))
     conn.execute("UPDATE orders SET expires_ts=0 WHERE id=?", (oid,))
     conn.commit()
 

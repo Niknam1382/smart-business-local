@@ -7,7 +7,7 @@
 می‌شه — هم برای افزودن هم ویرایش از همون فرم استفاده می‌شه.
 
 محصول فقط فیزیکی است: هیچ انتخابِ «نوعِ محصول» و هیچ تحویلِ خودکاری در این فرم نیست. دو دکمه‌ی
-«وارداتِ دسته‌ای» هم بالای لیست هست: قالبِ اکسل را می‌سازد و فایلِ پرشده را وارد می‌کند
+«وارداتِ دسته‌ای» هم بالای لیست هست: قالبِ اکسل رو می‌سازد و فایلِ پرشده رو وارد می‌کنه
 (``app.core.product_import``).
 """
 
@@ -25,6 +25,7 @@ from app.core.products import Product, ProductError, ProductStore, copy_photo_in
 from app.i18n import t
 from app.screens import common
 from app.screens.common import card, get_or_create_file_picker, page_header, primary_button
+from types import SimpleNamespace
 
 _FA_DIGITS = "۰۱۲۳۴۵۶۷۸۹"
 _AR_DIGITS = "٠١٢٣٤٥٦٧٨٩"
@@ -65,32 +66,41 @@ def _format_price(amount: int, lang: str) -> str:
     return f"{amount:,} {t('products.price_suffix', lang)}"
 
 
-def build(page: ft.Page, lang: str, store: ProductStore, settings=None, save=None) -> ft.Control:
+def _build_part1(ctx):
+    lang = ctx.lang
+    page = ctx.page
     ui = {"mode": None, "show_inactive": False, "error": "", "photo_path": ""}
+    ctx.ui = ui
 
     list_column = ft.Column(spacing=12)
+    ctx.list_column = list_column
     form_container = ft.Container(visible=False)
+    ctx.form_container = form_container
 
     # ------------------------------------------------------------- فرم
     name_field = ft.TextField(key="product_name", label=t("products.form.name_label", lang), border_radius=10)
+    ctx.name_field = name_field
     price_field = ft.TextField(
         key="product_price",
         label=t("products.form.price_label", lang),
         border_radius=10,
         keyboard_type=ft.KeyboardType.NUMBER,
     )
+    ctx.price_field = price_field
     cost_field = ft.TextField(
         key="product_cost",
         label=t("products.form.cost_label", lang),
         border_radius=10,
         keyboard_type=ft.KeyboardType.NUMBER,
     )
+    ctx.cost_field = cost_field
     stock_field = ft.TextField(
         key="product_stock",
         label=t("products.form.stock_label", lang),
         border_radius=10,
         keyboard_type=ft.KeyboardType.NUMBER,
     )
+    ctx.stock_field = stock_field
     description_field = ft.TextField(
         key="product_description",
         label=t("products.form.description_label", lang),
@@ -99,19 +109,26 @@ def build(page: ft.Page, lang: str, store: ProductStore, settings=None, save=Non
         max_lines=4,
         border_radius=10,
     )
+    ctx.description_field = description_field
     form_error = ft.Text("", key="product_form_error", size=12, color=theme.DANGER, visible=False)
+    ctx.form_error = form_error
     form_title = ft.Text("", size=16, weight=ft.FontWeight.W_600)
+    ctx.form_title = form_title
 
     # ---- دسته / ترتیب / موجودی ----
     category_field = ft.TextField(key="product_category", label=t("products.form.category_label", lang), border_radius=10, width=200)
+    ctx.category_field = category_field
     sort_field = ft.TextField(key="product_sort", label=t("products.form.sort_label", lang), border_radius=10, width=200, keyboard_type=ft.KeyboardType.NUMBER)
+    ctx.sort_field = sort_field
 
     def sync_visibility() -> None:
         # «نامحدود» یعنی عددِ موجودی معنا ندارد؛ فیلد پنهان می‌شه تا کاربر عددِ الکی وارد نکنه
         stock_field.visible = not bool(unlimited_switch.value)
+    ctx.sync_visibility = sync_visibility
 
     unlimited_switch = ft.Switch(key="product_unlimited", label=t("products.form.unlimited", lang), value=False,
                                  on_change=lambda e: (sync_visibility(), page.update()))
+    ctx.unlimited_switch = unlimited_switch
 
     photo_preview = ft.Container(
         key="photo_preview",
@@ -122,6 +139,7 @@ def build(page: ft.Page, lang: str, store: ProductStore, settings=None, save=Non
         alignment=ft.Alignment.CENTER,
         content=ft.Icon(ft.Icons.IMAGE_OUTLINED, color=theme.text_secondary(page), size=26),
     )
+    ctx.photo_preview = photo_preview
 
     def render_photo_preview() -> None:
         if ui["photo_path"]:
@@ -130,6 +148,7 @@ def build(page: ft.Page, lang: str, store: ProductStore, settings=None, save=Non
             )
         else:
             photo_preview.content = ft.Icon(ft.Icons.IMAGE_OUTLINED, color=theme.text_secondary(page), size=26)
+    ctx.render_photo_preview = render_photo_preview
 
     file_picker = get_or_create_file_picker(page)
 
@@ -173,13 +192,16 @@ def build(page: ft.Page, lang: str, store: ProductStore, settings=None, save=Non
                 common.text(t("products.form.remove_photo", lang), icon=ft.Icons.DELETE_OUTLINE_ROUNDED, on_click=handle_remove_photo)
             )
         return buttons
+    ctx.build_photo_buttons = build_photo_buttons
 
     photo_buttons_row = ft.Row(spacing=8, controls=build_photo_buttons())
+    ctx.photo_buttons_row = photo_buttons_row
 
     def close_form() -> None:
         ui["mode"] = None
         ui["error"] = ""
         form_container.visible = False
+    ctx.close_form = close_form
 
     def open_add_form() -> None:
         ui["mode"] = "add"
@@ -198,6 +220,31 @@ def build(page: ft.Page, lang: str, store: ProductStore, settings=None, save=Non
         photo_buttons_row.controls = build_photo_buttons()
         form_container.visible = True
         page.update()
+    ctx.open_add_form = open_add_form
+
+
+def _build_part2(ctx):
+    build_photo_buttons = ctx.build_photo_buttons
+    category_field = ctx.category_field
+    close_form = ctx.close_form
+    cost_field = ctx.cost_field
+    description_field = ctx.description_field
+    form_container = ctx.form_container
+    form_error = ctx.form_error
+    form_title = ctx.form_title
+    lang = ctx.lang
+    name_field = ctx.name_field
+    page = ctx.page
+    photo_buttons_row = ctx.photo_buttons_row
+    photo_preview = ctx.photo_preview
+    price_field = ctx.price_field
+    render_photo_preview = ctx.render_photo_preview
+    sort_field = ctx.sort_field
+    stock_field = ctx.stock_field
+    store = ctx.store
+    sync_visibility = ctx.sync_visibility
+    ui = ctx.ui
+    unlimited_switch = ctx.unlimited_switch
 
     def open_edit_form(product: Product) -> None:
         ui["mode"] = ("edit", product.id)
@@ -216,6 +263,7 @@ def build(page: ft.Page, lang: str, store: ProductStore, settings=None, save=Non
         photo_buttons_row.controls = build_photo_buttons()
         form_container.visible = True
         page.update()
+    ctx.open_edit_form = open_edit_form
 
     def handle_save(e) -> None:
         try:
@@ -279,7 +327,7 @@ def build(page: ft.Page, lang: str, store: ProductStore, settings=None, save=Non
             page.update()
             return
         close_form()
-        render_list()
+        ctx.render_list()
         page.update()
 
     form_container.key = "product_form"
@@ -309,7 +357,7 @@ def build(page: ft.Page, lang: str, store: ProductStore, settings=None, save=Non
                         primary_button(t("products.form.save", lang), handle_save, width=140),
                         common.text(
                             t("products.form.cancel", lang), key="product_form_cancel",
-                            on_click=lambda e: (close_form(), render_list(), page.update()),
+                            on_click=lambda e: (close_form(), ctx.render_list(), page.update()),
                         ),
                     ],
                 ),
@@ -320,15 +368,26 @@ def build(page: ft.Page, lang: str, store: ProductStore, settings=None, save=Non
 
     # --------------------------------------------------------- وارداتِ دسته‌ای
     import_note = ft.Text("", key="product_import_note", size=12, color=theme.text_secondary(page), visible=False)
+    ctx.import_note = import_note
 
     def show_note(text: str, ok: bool) -> None:
         import_note.value = text
         import_note.color = theme.SUCCESS if ok else theme.DANGER
         import_note.visible = bool(text)
         page.update()
+    ctx.show_note = show_note
+
+
+def _build_part3(ctx):
+    lang = ctx.lang
+    page = ctx.page
+    settings = ctx.settings
+    show_note = ctx.show_note
+    store = ctx.store
+    ui = ctx.ui
 
     def do_template(e=None) -> None:
-        """قالب را در پوشه‌ی exportsِ خودِ برنامه می‌سازد (همان جایی که خروجیِ مشتری و دفتر می‌رود)."""
+        """قالب رو در پوشه‌ی exportsِ خودِ برنامه می‌سازد (همان جایی که خروجیِ مشتری و دفتر می‌ره)."""
         path = get_app_data_dir() / "exports" / "products-template.xlsx"
 
         def work() -> None:
@@ -356,7 +415,7 @@ def build(page: ft.Page, lang: str, store: ProductStore, settings=None, save=Non
                 return
 
             def paint() -> None:
-                render_list()
+                ctx.render_list()
                 show_note(product_import.import_summary(lang, added, problems), not problems)
                 page.update()
 
@@ -389,11 +448,12 @@ def build(page: ft.Page, lang: str, store: ProductStore, settings=None, save=Non
                              icon=ft.Icons.UPLOAD_FILE_ROUNDED, size="sm", on_click=on_import_file),
         ],
     )
+    ctx.import_row = import_row
 
     # --------------------------------------------------- گزارشِ اکسل/PDF (بخش ۸)
     def do_report(fmt: str, _e=None) -> None:
-        """کارنامه‌ی محصولات/انبار (همان لیستِ فعال/غیرفعالِ روی صفحه) را به فایلِ اکسل یا PDF
-        تبدیل می‌کند؛ فایل در ``<داده>/reports`` می‌نشیند و پوشه‌اش باز می‌شود — مثلِ فاکتور."""
+        """کارنامه‌ی محصولات/انبار (همان لیستِ فعال/غیرفعالِ روی صفحه) رو به فایلِ اکسل یا PDF
+        تبدیل می‌کنه؛ فایل در ``<داده>/reports`` می‌نشیند و پوشه‌اش باز می‌شه — مثلِ فاکتور."""
 
         def work() -> None:
             try:
@@ -423,6 +483,20 @@ def build(page: ft.Page, lang: str, store: ProductStore, settings=None, save=Non
                              icon=ft.Icons.PICTURE_AS_PDF_ROUNDED, size="sm", on_click=lambda e: do_report("pdf")),
         ],
     )
+    ctx.report_row = report_row
+
+
+def _build_part4(ctx):
+    lang = ctx.lang
+    list_column = ctx.list_column
+    open_edit_form = ctx.open_edit_form
+    page = ctx.page
+    render_photo_preview = ctx.render_photo_preview
+    save = ctx.save
+    settings = ctx.settings
+    store = ctx.store
+    sync_visibility = ctx.sync_visibility
+    ui = ctx.ui
 
     # ------------------------------------------------------------- لیست
     def product_card(product: Product) -> ft.Control:
@@ -520,11 +594,13 @@ def build(page: ft.Page, lang: str, store: ProductStore, settings=None, save=Non
             ]
         else:
             list_column.controls = [product_card(p) for p in products]
+    ctx.render_list = render_list
 
     def handle_toggle_show_inactive(e) -> None:
         ui["show_inactive"] = e.control.value
         render_list()
         page.update()
+    ctx.handle_toggle_show_inactive = handle_toggle_show_inactive
 
     sync_visibility()
     def low_stock_controls() -> list:
@@ -547,10 +623,27 @@ def build(page: ft.Page, lang: str, store: ProductStore, settings=None, save=Non
         field = ft.TextField(key="low_stock_field", label="هشدارِ موجودیِ کم (۰ = خاموش)", width=240, border_radius=10, value=str(settings.low_stock_threshold),
                              on_submit=commit, on_blur=commit)
         return [ft.Row(spacing=10, wrap=True, controls=[field, note])]
+    ctx.low_stock_controls = low_stock_controls
 
     render_photo_preview()
     render_list()
 
+
+def build(page: ft.Page, lang: str, store: ProductStore, settings=None, save=None) -> ft.Control:
+    ctx = SimpleNamespace(lang=lang, page=page, save=save, settings=settings, store=store)
+    _build_part1(ctx)
+    _build_part2(ctx)
+    _build_part3(ctx)
+    _build_part4(ctx)
+    form_container = ctx.form_container
+    handle_toggle_show_inactive = ctx.handle_toggle_show_inactive
+    import_note = ctx.import_note
+    import_row = ctx.import_row
+    list_column = ctx.list_column
+    low_stock_controls = ctx.low_stock_controls
+    open_add_form = ctx.open_add_form
+    report_row = ctx.report_row
+    ui = ctx.ui
     return common.screen_frame(
         page,
         ft.Row(

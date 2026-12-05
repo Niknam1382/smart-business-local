@@ -2,7 +2,7 @@
 
 پیش از این، خانه همان صفحه‌ی «هوش مصنوعی» بود؛ مالک برای دیدنِ «چند فروش داشتم، چه چیزی
 منتظرِ بررسی‌ست، ربات روشن است یا نه» باید بین چند صفحه جابه‌جا می‌شد. اینجا همان چهار چیز
-روی هم نشسته است، با دکمه‌ی پرش به جایش. صفحه فقط می‌خواند؛ هیچ تصمیمی اینجا گرفته نمی‌شود.
+روی هم نشسته است، با دکمه‌ی پرش به جایش. صفحه فقط می‌خونه؛ هیچ تصمیمی اینجا گرفته نمی‌شه.
 """
 
 from __future__ import annotations
@@ -14,62 +14,78 @@ import flet as ft
 from app import theme
 from app.core import jalali
 from app.i18n import t
-from app.screens import common
+from app.screens import ai_mode_banners, common
+import logging
+from types import SimpleNamespace
+
+logger = logging.getLogger(__name__)
+
 
 DAY_SECONDS = 86400
 MAX_ATTENTION_ROWS = 6
 CHART_DAYS = 14
 
 
-def build(page: ft.Page, lang: str, state, manager, order_store, product_store, on_goto) -> ft.Control:
-    """``on_goto(target)`` به صفحه‌ی درست می‌بَرَد (خانه هیچ کاری را انجام نمی‌دهد)."""
+def _build_part1(ctx):
+    lang = ctx.lang
+    manager = ctx.manager
+    on_goto = ctx.on_goto
+    order_store = ctx.order_store
+    product_store = ctx.product_store
+    state = ctx.state
     from app.core import ai_engine
 
     store_mode = state.business_mode == "store"
+    ctx.store_mode = store_mode
     now = int(time.time())
     ready, reason_key = ai_engine.engine_readiness(state)
     status = manager.get_status()
     tg = status.platforms.get("telegram")
     bot_on = bool(status.running and tg is not None and tg.connected)
 
-    attention_items = []
+    ctx.attention_items = []
     try:
-        attention_items = manager.attention.list_open(limit=MAX_ATTENTION_ROWS)
+        ctx.attention_items = manager.attention.list_open(limit=MAX_ATTENTION_ROWS)
     except Exception:  # noqa: BLE001 — صفحه‌ی خانه هرگز نباید به‌خاطر یک شمارش بخوابد
-        pass
+        logger.debug("خطایِ نادیده‌گرفته‌شده در build", exc_info=True)
 
-    waiting: list = []
-    low_stock = 0
-    report = None
-    customers = 0
+    ctx.waiting: list = []
+    ctx.low_stock = 0
+    ctx.report = None
+    ctx.customers = 0
     if store_mode:
         try:
-            waiting = order_store.receipts_needing_attention(limit=MAX_ATTENTION_ROWS)
+            ctx.waiting = order_store.receipts_needing_attention(limit=MAX_ATTENTION_ROWS)
         except Exception:  # noqa: BLE001
-            waiting = []
+            logger.debug("خطایِ نادیده‌گرفته‌شده در build", exc_info=True)
+            ctx.waiting = []
         try:
             threshold = int(getattr(state, "low_stock_threshold", 0) or 0)
             if threshold > 0:
-                low_stock = sum(
+                ctx.low_stock = sum(
                     1
                     for p in product_store.list()
                     if not p.unlimited_stock and p.active and p.stock_quantity <= threshold
                 )
         except Exception:  # noqa: BLE001
-            low_stock = 0
+            logger.debug("خطایِ نادیده‌گرفته‌شده در build", exc_info=True)
+            ctx.low_stock = 0
         try:
             ledger = manager.finance
             if ledger is not None:
-                report = ledger.report(now - 7 * DAY_SECONDS, now + DAY_SECONDS)
+                ctx.report = ledger.report(now - 7 * DAY_SECONDS, now + DAY_SECONDS)
         except Exception:  # noqa: BLE001
-            report = None
+            logger.debug("خطایِ نادیده‌گرفته‌شده در build", exc_info=True)
+            ctx.report = None
         try:
-            customers = manager.customers.count()
+            ctx.customers = manager.customers.count()
         except Exception:  # noqa: BLE001
-            customers = 0
+            logger.debug("خطایِ نادیده‌گرفته‌شده در build", exc_info=True)
+            ctx.customers = 0
 
     def money_of(value: int) -> str:
         return jalali.fa_digits(f"{int(value or 0):,}")
+    ctx.money_of = money_of
 
     # ------------------------------------------------------------ نوار وضعیت
     def pill(key: str, icon: str, label: str, ok: bool, target: str) -> ft.Control:
@@ -112,12 +128,13 @@ def build(page: ft.Page, lang: str, state, manager, order_store, product_store, 
             pill(
                 "home_pill_attention",
                 ft.Icons.NOTIFICATIONS_ACTIVE_ROUNDED,
-                t("home.attention_count", lang, n=len(attention_items)) if attention_items else t("home.attention_clear", lang),
-                not attention_items,
+                t("home.attention_count", lang, n=len(ctx.attention_items)) if ctx.attention_items else t("home.attention_clear", lang),
+                not ctx.attention_items,
                 "experience",
             ),
         ],
     )
+    ctx.status_row = status_row
 
     # ---------------------------------------------------------------- کارت‌های KPI
     # قلم ۴: کارت‌ها عرضِ پیکسلیِ ثابت ندارند (۴×۲۱۰ + فاصله‌ها = ۸۷۶ پیکسل روی پنجره‌ی
@@ -130,6 +147,18 @@ def build(page: ft.Page, lang: str, state, manager, order_store, product_store, 
         "home_kpi_customers": theme.INFO,
         "home_kpi_chats": theme.INFO,
     }
+    ctx.tones = tones
+
+
+def _build_part2(ctx):
+    lang = ctx.lang
+    manager = ctx.manager
+    money_of = ctx.money_of
+    on_goto = ctx.on_goto
+    page = ctx.page
+    state = ctx.state
+    store_mode = ctx.store_mode
+    tones = ctx.tones
 
     def kpi(key: str, icon: str, label: str, value: str, hint: str, target: str) -> ft.Control:
         tone = tones.get(key, theme.PRIMARY)
@@ -169,14 +198,15 @@ def build(page: ft.Page, lang: str, state, manager, order_store, product_store, 
         )
 
     kpis = []
-    if store_mode and report is not None:
+    ctx.kpis = kpis
+    if store_mode and ctx.report is not None:
         kpis.append(
             kpi(
                 "home_kpi_sales",
                 ft.Icons.MONEY_ROUNDED,
                 t("home.sales_7d", lang),
-                money_of(report.sales_net),
-                t("home.rial_and_orders", lang, orders=jalali.fa_digits(report.orders_count)),
+                money_of(ctx.report.sales_net),
+                t("home.rial_and_orders", lang, orders=jalali.fa_digits(ctx.report.orders_count)),
                 "finance",
             )
         )
@@ -185,7 +215,7 @@ def build(page: ft.Page, lang: str, state, manager, order_store, product_store, 
                 "home_kpi_waiting",
                 ft.Icons.PENDING_ROUNDED,
                 t("home.waiting_check", lang),
-                jalali.fa_digits(len(waiting)),
+                jalali.fa_digits(len(ctx.waiting)),
                 t("home.waiting_hint", lang),
                 "orders",
             )
@@ -195,13 +225,13 @@ def build(page: ft.Page, lang: str, state, manager, order_store, product_store, 
                 "home_kpi_low",
                 ft.Icons.INVENTORY_2_OUTLINED,
                 t("home.low_stock", lang),
-                jalali.fa_digits(low_stock),
+                jalali.fa_digits(ctx.low_stock),
                 t("home.low_stock_hint", lang),
                 "products",
             )
         )
         kpis.append(kpi("home_kpi_customers", ft.Icons.PEOPLE_OUTLINE_ROUNDED, t("home.customers", lang),
-                        jalali.fa_digits(customers), t("home.customers_hint", lang), "customers"))
+                        jalali.fa_digits(ctx.customers), t("home.customers_hint", lang), "customers"))
 
     if not store_mode:
         kpis.append(
@@ -227,7 +257,8 @@ def build(page: ft.Page, lang: str, state, manager, order_store, product_store, 
 
     # ------------------------------------------------------- فهرست «برو چک کن»
     rows = []
-    for item in attention_items:
+    ctx.rows = rows
+    for item in ctx.attention_items:
         rows.append(
             ft.Row(
                 key=f"home_at_{item.id}",
@@ -241,8 +272,20 @@ def build(page: ft.Page, lang: str, state, manager, order_store, product_store, 
                 ],
             )
         )
-    for receipt in waiting:
-        if any(str(receipt.get("order_id")) in (r.detail or "") for r in attention_items):
+
+
+def _build_part3(ctx):
+    kpis = ctx.kpis
+    lang = ctx.lang
+    money_of = ctx.money_of
+    on_goto = ctx.on_goto
+    page = ctx.page
+    rows = ctx.rows
+    state = ctx.state
+    status_row = ctx.status_row
+    store_mode = ctx.store_mode
+    for receipt in ctx.waiting:
+        if any(str(receipt.get("order_id")) in (r.detail or "") for r in ctx.attention_items):
             continue
         flag = ""
         if receipt.get("match_state") == "amount_mismatch":
@@ -286,8 +329,8 @@ def build(page: ft.Page, lang: str, state, manager, order_store, product_store, 
 
     # ------------------------------------------------------------ نمودارِ هفتگی
     chart = ft.Container(height=0)
-    if store_mode and report is not None and getattr(report, "by_day", None):
-        days = list(report.by_day)[-CHART_DAYS:]
+    if store_mode and ctx.report is not None and getattr(ctx.report, "by_day", None):
+        days = list(ctx.report.by_day)[-CHART_DAYS:]
         peak = max([abs(int(v or 0)) for _label, v in days] + [1])
         bars = []
         for idx, (label, value) in enumerate(days):
@@ -317,6 +360,11 @@ def build(page: ft.Page, lang: str, state, manager, order_store, product_store, 
         )
 
     controls = [status_row]
+    ctx.controls = controls
+    controls.append(ai_mode_banners.always_on_banner(page, lang))  # B4
+    simple_banner = ai_mode_banners.simple_mode_banner(page, lang, state)  # B2: مدلِ کوچک ⇒ «حالتِ ساده»
+    if simple_banner is not None:
+        controls.append(simple_banner)
     if kpis:
         controls.append(
             ft.ResponsiveRow(
@@ -332,6 +380,14 @@ def build(page: ft.Page, lang: str, state, manager, order_store, product_store, 
     if not isinstance(chart, ft.Container) or chart.height != 0:
         controls.append(chart)
 
+
+def build(page: ft.Page, lang: str, state, manager, order_store, product_store, on_goto) -> ft.Control:
+    """``on_goto(target)`` به صفحه‌ی درست می‌بَرَد (خانه هیچ کاری رو انجام نمی‌ده)."""
+    ctx = SimpleNamespace(lang=lang, manager=manager, on_goto=on_goto, order_store=order_store, page=page, product_store=product_store, state=state)
+    _build_part1(ctx)
+    _build_part2(ctx)
+    _build_part3(ctx)
+    controls = ctx.controls
     return common.screen_frame(
         page,
         common.page_header(page, ft.Icons.SPACE_DASHBOARD_ROUNDED, t("home.title", lang),

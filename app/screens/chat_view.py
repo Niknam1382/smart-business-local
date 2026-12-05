@@ -27,6 +27,7 @@ from app.core.conversations import ConversationSummary
 from app.i18n import STRINGS, t
 from app.screens.common import card, fit_width, open_folder, page_header, run_on_ui, screen_frame
 from app.screens.live import LiveRefresher
+from types import SimpleNamespace
 
 _PLATFORM_ICON = {"telegram": ft.Icons.SEND_ROUNDED, "bale": ft.Icons.CHAT_BUBBLE_OUTLINE_ROUNDED}
 
@@ -38,18 +39,18 @@ _MAX_PERSONAL = 3000  # هم‌سقف با BotManager.send_to_customer
 # متن‌های «پیامِ شخصی به مشتری» (N6) — محلی تا i18n.py بیش از این بزرگ نشه
 _P = {
     "owner": ("شما", "You"),
-    "hint": ("پیامت را برای این مشتری بنویس…", "Write your message to this customer…"),
+    "hint": ("پیامت رو برای این مشتری بنویس…", "Write your message to this customer…"),
     "template": ("قالبِ آماده", "Quick reply"),
     "send": ("بفرست", "Send"),
-    "note": ("مشتری پیام را به‌شکلِ «💬 فروشگاه: …» می‌بیند.", "The customer sees it as “💬 Shop: …”."),
+    "note": ("مشتری پیام رو به‌شکلِ «💬 فروشگاه: …» می‌بیند.", "The customer sees it as “💬 Shop: …”."),
     "sent": ("✅ پیام فرستاده شد.", "✅ Message sent."),
     "failed": ("پیام فرستاده نشد؛ دوباره امتحان کن.", "The message was not sent; please try again."),
-    "empty": ("اول متنِ پیام را بنویس.", "Write the message first."),
-    "blocked": ("این مشتری بلاک شده؛ برای پیام‌دادن اول بلاکش را بردار.", "This customer is blocked; unblock them to send a message."),
-    "stopped": ("این مشتری با /stop دریافتِ پیام را لغو کرده؛ بهش پیام نده.", "This customer opted out with /stop; do not message them."),
+    "empty": ("اول متنِ پیام رو بنویس.", "Write the message first."),
+    "blocked": ("این مشتری بلاک شده؛ برای پیام‌دادن اول بلاکش رو بردار.", "This customer is blocked; unblock them to send a message."),
+    "stopped": ("این مشتری با /stop دریافتِ پیام رو لغو کرده؛ بهش پیام نده.", "This customer opted out with /stop; do not message them."),
     "off": ("ربات‌ها خاموشن؛ برای پیام‌دادن اول روشنشان کن.", "The bots are off; turn them on to send a message."),
-    "tpl.1": ("سلام! سفارش شما در حال بررسی است.", "Hi! Your order is being reviewed."),
-    "tpl.2": ("سفارش شما ارسال شد و به‌زودی به دستتان می‌رسد.", "Your order has been shipped and will arrive soon."),
+    "tpl.1": ("سلام! سفارشتون در حال بررسیه.", "Hi! Your order is being reviewed."),
+    "tpl.2": ("سفارشتون ارسال شد و به‌زودی به دستتون می‌رسه.", "Your order has been shipped and will arrive soon."),
     "tpl.3": ("ممنون از صبرتان؛ تا چند دقیقه‌ی دیگر پاسخ می‌دهم.", "Thanks for your patience; I'll reply in a few minutes."),
     "tpl.4": ("متأسفانه این کالا فعلاً موجود نیست؛ جایگزین پیشنهاد بدهم؟", "Sorry, this item is out of stock for now; shall I suggest an alternative?"),
     "tpl.5": ("ممنون از خریدتان 🙏", "Thank you for your purchase 🙏"),
@@ -85,7 +86,7 @@ _P = {
     "limit.hint": ("خالی = سراسری · ۰ = بدونِ AI", "Empty = global cap · 0 = no AI"),
     "limit.save": ("ذخیره‌ی سقف", "Save limit"),
     "limit.saved": ("✅ سقفِ شخصی ذخیره شد.", "✅ Personal limit saved."),
-    "limit.bad": ("سقف باید عددی بین ۰ تا ۱۰۰۰ باشد (یا خالی).", "The limit must be a number between 0 and 1000 (or empty)."),
+    "limit.bad": ("سقف باید عددی بین ۰ تا ۱۰۰۰ باشه (یا خالی).", "The limit must be a number between 0 and 1000 (or empty)."),
     "open.customer": ("باز کردنِ پرونده‌ی مشتری", "Open customer record"),
 }
 
@@ -107,32 +108,42 @@ def _format_time(raw: str) -> str:
     return jalali.format_chat_time(dt_utc.timestamp())  # جلالی، به وقتِ تهران
 
 
-def build(
-    page: ft.Page, lang: str, manager, on_open_bots: Callable[[], None],
-    on_open_customer: Optional[Callable[[str, str], None]] = None,
-) -> tuple[ft.Control, Callable[[], None]]:
+def _build_part1(ctx):
+    lang = ctx.lang
+    manager = ctx.manager
+    page = ctx.page
     state = {"platform": None, "chat_id": None, "initialized": False, "sort": "recent", "limit_for": None}
+    ctx.state = state
     last = {"list_snap": None, "detail_snap": None}
+    ctx.last = last
     clear_armed = {"key": None}  # کلید مکالمه‌ای که منتظر کلیک تاییدیه برای پاک‌کردن تاریخچه‌ست
+    ctx.clear_armed = clear_armed
 
     list_view = ft.ListView(expand=True, spacing=2, padding=ft.Padding.symmetric(vertical=4))
+    ctx.list_view = list_view
     detail_area = ft.Column(key="detail_area", expand=True, spacing=12)
+    ctx.detail_area = detail_area
     bots_off_banner = ft.Container(key="bots_off_banner", visible=False)
+    ctx.bots_off_banner = bots_off_banner
 
     # ------------------------------------------------- پیامِ شخصی به مشتری (N6)
     # این کادر عمداً *بیرونِ* detail_area است: detail_area با هر پیامِ تازه بازسازی می‌شه و متنِ نیمه‌نوشته را پاک می‌کرد.
     personal_note = ft.Text(key="personal_note", size=12, color=theme.text_secondary(page))
     personal_result = ft.Text(key="personal_result", size=12, visible=False)
+    ctx.personal_result = personal_result
     personal_input = ft.TextField(
         key="personal_input", hint_text=tp("hint", lang), multiline=True, min_lines=1, max_lines=4, max_length=_MAX_PERSONAL,
         expand=True, border_radius=10,
     )
+    ctx.personal_input = personal_input
     personal_send = ft.FilledButton(key="personal_send", content=tp("send", lang), icon=ft.Icons.SEND_ROUNDED)
     personal_template = ft.Dropdown(
         key="personal_template", hint_text=tp("template", lang), border_radius=10, width=220,
         options=[ft.DropdownOption(key=str(i), text=tp(f"tpl.{i}", lang)[:34]) for i in range(1, 6)],
     )
+    ctx.personal_template = personal_template
     personal_box = ft.Container(key="personal_box", visible=False)
+    ctx.personal_box = personal_box
 
     def show_result(message: str, ok: bool) -> None:
         personal_result.value = message
@@ -160,6 +171,7 @@ def build(
         personal_note.value = reason or tp("note", lang)
         personal_note.color = theme.WARNING if reason else theme.text_secondary(page)
         personal_input.disabled = personal_send.disabled = personal_template.disabled = bool(reason)
+    ctx.refresh_composer = refresh_composer
 
     def on_template(e=None) -> None:
         key = personal_template.value
@@ -197,7 +209,7 @@ def build(
                     if ok:
                         personal_input.value = ""
                     show_result(message, ok)
-                refresh(force=True)  # پیامِ تازه در تاریخچه + بازتعیینِ فعال/غیرفعالِ دکمه
+                ctx.refresh(force=True)  # پیامِ تازه در تاریخچه + بازتعیینِ فعال/غیرفعالِ دکمه
                 page.update()
 
             run_on_ui(page, paint)
@@ -221,14 +233,26 @@ def build(
 
     # ------------------------------------------------- گزارشِ اکسل/PDFِ گفتگوها
     export_result = ft.Text(key="chats_export_result", size=12, visible=False)
+    ctx.export_result = export_result
 
     def show_export(message: str, ok: bool) -> None:
         export_result.value, export_result.color, export_result.visible = message, theme.SUCCESS if ok else theme.DANGER, bool(message)
+    ctx.show_export = show_export
+
+
+def _build_part2(ctx):
+    export_result = ctx.export_result
+    lang = ctx.lang
+    list_view = ctx.list_view
+    manager = ctx.manager
+    page = ctx.page
+    show_export = ctx.show_export
+    state = ctx.state
 
     def on_report(fmt: str, _e=None) -> None:
-        """تاریخچه‌ی گفتگویِ انتخاب‌شده (نقش/زمانِ جلالی + میلادی/متن) و اگر چیزی انتخاب نشده باشد
-        فهرستِ گفتگوها را در فایلِ اکسل یا PDFِ راست‌به‌چپ می‌نویسد. فایل در ``<داده>/reports``
-        می‌نشیند و پوشه‌اش باز می‌شود — همان تجربه‌ی فاکتور؛ هیچ پیامی تغییر/حذف نمی‌شود."""
+        """تاریخچه‌ی گفتگویِ انتخاب‌شده (نقش/زمانِ جلالی + میلادی/متن) و اگر چیزی انتخاب نشده باشه
+        فهرستِ گفتگوها رو در فایلِ اکسل یا PDFِ راست‌به‌چپ می‌نویسد. فایل در ``<داده>/reports``
+        می‌نشیند و پوشه‌اش باز می‌شه — همان تجربه‌ی فاکتور؛ هیچ پیامی تغییر/حذف نمی‌شه."""
 
         def work() -> None:
             platform, chat_id = state["platform"], state["chat_id"]
@@ -273,11 +297,13 @@ def build(
             export_result,
         ],
     )
+    ctx.export_row = export_row
 
     def platform_label(platform: str) -> str:
         # ردیف‌هایِ قدیمیِ «بله» هنوز در دیتابیس ممکن است؛ برچسبشان سالم نمایش داده می‌شه.
         key = f"chats.platform.{platform}"
         return t(key, lang) if key in STRINGS else platform
+    ctx.platform_label = platform_label
 
     # ---------------------------------------------------------------- لیست
     def conversation_row(c: ConversationSummary) -> ft.Control:
@@ -289,7 +315,7 @@ def build(
             border_radius=10,
             bgcolor=theme.alpha(theme.ACCENT, 0x1A) if selected else None,
             ink=True,
-            on_click=lambda e, c=c: select(c.platform, c.chat_id),
+            on_click=lambda e, c=c: ctx.select(c.platform, c.chat_id),
             content=ft.Column(
                 spacing=2,
                 controls=[
@@ -331,7 +357,7 @@ def build(
         # دو درخت کنترل متفاوت در build) — وگرنه وقتی اولین مکالمه بعد از
         # ساخته‌شدن صفحه (لیست خالی) می‌رسه، تغییرش هیچ‌وقت روی صفحه دیده
         # نمی‌شه، چون کنترلِ نمایش‌داده‌شده از قبل «حالت خالی» بوده.
-        convs = apply_sort(convs)
+        convs = ctx.apply_sort(convs)
         if not convs:
             list_view.controls = [
                 ft.Container(
@@ -354,6 +380,19 @@ def build(
             ]
             return
         list_view.controls = [conversation_row(c) for c in convs]
+    ctx.render_list = render_list
+
+
+def _build_part3(ctx):
+    clear_armed = ctx.clear_armed
+    lang = ctx.lang
+    manager = ctx.manager
+    on_open_customer = ctx.on_open_customer
+    page = ctx.page
+    personal_input = ctx.personal_input
+    personal_result = ctx.personal_result
+    personal_template = ctx.personal_template
+    state = ctx.state
 
     # -------------------------------------------------------------- جزئیات
     def message_bubble(role: str, content: str, created_at: str) -> ft.Control:
@@ -388,6 +427,7 @@ def build(
             alignment=ft.MainAxisAlignment.START if is_user else ft.MainAxisAlignment.END,
             controls=[ft.Container(content=bubble, width=fit_width(page, 520, reserve=420))],
         )
+    ctx.message_bubble = message_bubble
 
     def select(platform: str, chat_id: str) -> None:
         state["platform"], state["chat_id"] = platform, chat_id
@@ -396,18 +436,21 @@ def build(
         personal_template.value = None
         personal_result.visible = False
         sync_limit_field(platform, chat_id)  # فیلدِ سقف با مقادیرِ همین مکالمه پر می‌شه
-        refresh(force=True)
+        ctx.refresh(force=True)
         page.update()
+    ctx.select = select
 
     def on_memory_change(platform: str, chat_id: str, value: bool) -> None:
         manager.store.set_memory_enabled(platform, chat_id, value)
-        refresh(force=True)
+        ctx.refresh(force=True)
         page.update()
+    ctx.on_memory_change = on_memory_change
 
     def on_block_toggle(platform: str, chat_id: str, currently_blocked: bool) -> None:
         manager.store.set_blocked(platform, chat_id, not currently_blocked)
-        refresh(force=True)
+        ctx.refresh(force=True)
         page.update()
+    ctx.on_block_toggle = on_block_toggle
 
     def on_clear_history(platform: str, chat_id: str) -> None:
         # تاییدِ دوکلیکی درجا (به‌جای دیالوگ) — عمل مخرب و برگشت‌ناپذیره،
@@ -416,11 +459,12 @@ def build(
         if clear_armed.get("key") == key:
             manager.store.clear_history(platform, chat_id)
             clear_armed["key"] = None
-            refresh(force=True)
+            ctx.refresh(force=True)
         else:
             clear_armed["key"] = key
-            render_detail()
+            ctx.render_detail()
         page.update()
+    ctx.on_clear_history = on_clear_history
 
     # ───────────────── قلم ۶: کنترل‌هایِ مرتب‌سازی و مدیریتِ شخصی‌سازی‌شده ─────────────────
     # این کنترل‌ها یک‌بار ساخته می‌شن و بیرونِ بازسازیِ detail_area زنده می‌مونن تا متنِ نیمه‌نوشته‌ی
@@ -429,35 +473,42 @@ def build(
         key="chats_sort", label=tp("sort.label", lang), value="recent", border_radius=10, width=220,
         options=[ft.DropdownOption(key="recent", text=tp("sort.recent", lang)), ft.DropdownOption(key="volume", text=tp("sort.volume", lang))],
     )
+    ctx.sort_control = sort_control
     daily_limit_field = ft.TextField(
         key="daily_limit_input", label=tp("limit.label", lang), hint_text=tp("limit.hint", lang),
         width=150, border_radius=10, keyboard_type=ft.KeyboardType.NUMBER,
     )
+    ctx.daily_limit_field = daily_limit_field
     daily_limit_note = ft.Text(key="daily_limit_note", size=12, visible=False)
+    ctx.daily_limit_note = daily_limit_note
     open_customer_button = ft.OutlinedButton(
         key="open_customer_button", content=tp("open.customer", lang), icon=ft.Icons.PERSON_SEARCH_ROUNDED,
         visible=on_open_customer is not None,
     )
+    ctx.open_customer_button = open_customer_button
 
     def apply_sort(convs: list[ConversationSummary]) -> list[ConversationSummary]:
         # «پرمصرف‌ترین» = بیشترینِ تعدادِ پیام (از شمارشِ خودِ دیتابیس)؛ در تساوی، تازه‌ترین اول.
         if state["sort"] == "volume":
             return sorted(convs, key=lambda c: (-c.msg_count, c.platform, c.chat_id))
         return convs
+    ctx.apply_sort = apply_sort
 
     def _format_ts(ts: int) -> str:
         return jalali.format_dt(ts) if ts else "—"
+    ctx._format_ts = _format_ts
 
     def sync_limit_field(platform: str, chat_id: str) -> None:
         value = manager.store.get_limit_override(platform, chat_id)
         daily_limit_field.value = "" if value is None else str(value)
         daily_limit_note.visible = False
         state["limit_for"] = (platform, chat_id)
+    ctx.sync_limit_field = sync_limit_field
 
     def on_sort_change(e=None) -> None:
         if e is not None:
             state["sort"] = e.control.value or state["sort"]
-        refresh(force=True)
+        ctx.refresh(force=True)
         page.update()
 
     def on_save_limit(e=None) -> None:
@@ -472,8 +523,9 @@ def build(
             return
         daily_limit_field.value = "" if saved is None else str(saved)
         daily_limit_note.value, daily_limit_note.color, daily_limit_note.visible = tp("limit.saved", lang), theme.SUCCESS, True
-        refresh(force=True)
+        ctx.refresh(force=True)
         page.update()
+    ctx.on_save_limit = on_save_limit
 
     def open_customer_record(e=None) -> None:
         platform, chat_id = state["platform"], state["chat_id"]
@@ -489,10 +541,25 @@ def build(
             controls=[ft.Text(tp(label_key, lang) + ":", size=12, color=theme.text_secondary(page)),
                       ft.Text(value or "—", size=12.5, selectable=True, key=key or None)],
         )
+    ctx._id_fact = _id_fact
+
+
+def _build_part4(ctx):
+    _format_ts = ctx._format_ts
+    _id_fact = ctx._id_fact
+    daily_limit_field = ctx.daily_limit_field
+    daily_limit_note = ctx.daily_limit_note
+    lang = ctx.lang
+    manager = ctx.manager
+    on_save_limit = ctx.on_save_limit
+    open_customer_button = ctx.open_customer_button
+    page = ctx.page
+    platform_label = ctx.platform_label
+    state = ctx.state
 
     def identity_card(conv: Optional[ConversationSummary]) -> ft.Control:
         """کارتِ هویتِ مشتری: نام/یوزرنیم/شناسه/پلتفرم/اولین و آخرینِ دیدار/مجموعِ پیام‌ها/سفارش‌ها/زبان/
-        بلاک و دست‌نیافتنی/برچسب‌ها. هرچه از CRM در دسترس باشد از همان جا؛ بقیه از خودِ گفتگو (بدونِ حدس)."""
+        بلاک و دست‌نیافتنی/برچسب‌ها. هرچه از CRM در دسترس باشه از همان جا؛ بقیه از خودِ گفتگو (بدونِ حدس)."""
         platform, chat_id = state["platform"], state["chat_id"]
         customer = None
         customers = getattr(manager, "customers", None)
@@ -500,6 +567,7 @@ def build(
             try:
                 customer = customers.get(platform, chat_id)
             except Exception:  # noqa: BLE001 — خرابیِ CRM هرگز نباید صفحه‌ی گفتگو را بخواباند
+                logger.debug("خطایِ نادیده‌گرفته‌شده در identity_card", exc_info=True)
                 customer = None
         is_blocked = bool(customer.blocked) if customer is not None else bool(conv and conv.blocked)
         unreachable = bool(customer.unreachable) if customer is not None else False
@@ -529,6 +597,7 @@ def build(
             bgcolor=theme.card_bgcolor(page),
             content=ft.Column(spacing=3, controls=rows),
         )
+    ctx.identity_card = identity_card
 
     def management_row(conv: Optional[ConversationSummary]) -> ft.Control:
         """ردیفِ مدیریتِ شخصی‌سازی: سقفِ روزانه‌ی AI + ذخیره + پرش به پرونده‌ی مشتری.
@@ -548,6 +617,24 @@ def build(
                 ],
             ),
         )
+    ctx.management_row = management_row
+
+
+def _build_part5(ctx):
+    clear_armed = ctx.clear_armed
+    detail_area = ctx.detail_area
+    identity_card = ctx.identity_card
+    lang = ctx.lang
+    management_row = ctx.management_row
+    manager = ctx.manager
+    message_bubble = ctx.message_bubble
+    on_block_toggle = ctx.on_block_toggle
+    on_clear_history = ctx.on_clear_history
+    on_memory_change = ctx.on_memory_change
+    page = ctx.page
+    platform_label = ctx.platform_label
+    state = ctx.state
+    sync_limit_field = ctx.sync_limit_field
 
     def render_detail() -> None:
         platform, chat_id = state["platform"], state["chat_id"]
@@ -662,6 +749,7 @@ def build(
             ),
             ft.Container(expand=True, content=history_view),
         ]
+    ctx.render_detail = render_detail
 
     # ----------------------------------------------------------- تازه‌سازی
     def snapshot():
@@ -676,6 +764,26 @@ def build(
         list_snap = tuple((c.platform, c.chat_id, c.display_name, c.last_message_preview, c.blocked, c.msg_count, c.daily_ai_limit) for c in convs)
         detail_snap = (detail, conv_now.memory_enabled if conv_now else None, conv_now.blocked if conv_now else None)
         return convs, list_snap, detail_snap
+    ctx.snapshot = snapshot
+
+
+def _build_part6(ctx):
+    bots_off_banner = ctx.bots_off_banner
+    detail_area = ctx.detail_area
+    export_row = ctx.export_row
+    lang = ctx.lang
+    last = ctx.last
+    list_view = ctx.list_view
+    manager = ctx.manager
+    on_open_bots = ctx.on_open_bots
+    page = ctx.page
+    personal_box = ctx.personal_box
+    refresh_composer = ctx.refresh_composer
+    render_detail = ctx.render_detail
+    render_list = ctx.render_list
+    snapshot = ctx.snapshot
+    sort_control = ctx.sort_control
+    state = ctx.state
 
     def refresh(force: bool = False) -> None:
         convs, list_snap, detail_snap = snapshot()
@@ -691,6 +799,7 @@ def build(
             last["detail_snap"] = detail_snap
         bots_off_banner.visible = not manager.is_running()
         refresh_composer()
+    ctx.refresh = refresh
 
     def tick() -> None:
         refresh()
@@ -698,6 +807,7 @@ def build(
 
     refresh(force=True)
     refresher = LiveRefresher(page, tick, interval=2.0)
+    ctx.refresher = refresher
     refresher.start()
 
     bots_off_banner.content = ft.Row(
@@ -750,4 +860,20 @@ def build(
             key="chats_page",
         ),
     )
+    ctx.control = control
+
+
+def build(
+    page: ft.Page, lang: str, manager, on_open_bots: Callable[[], None],
+    on_open_customer: Optional[Callable[[str, str], None]] = None,
+) -> tuple[ft.Control, Callable[[], None]]:
+    ctx = SimpleNamespace(lang=lang, manager=manager, on_open_bots=on_open_bots, on_open_customer=on_open_customer, page=page)
+    _build_part1(ctx)
+    _build_part2(ctx)
+    _build_part3(ctx)
+    _build_part4(ctx)
+    _build_part5(ctx)
+    _build_part6(ctx)
+    control = ctx.control
+    refresher = ctx.refresher
     return control, refresher.stop

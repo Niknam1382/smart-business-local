@@ -85,7 +85,7 @@ def _swallow_task_result(task) -> None:
     try:
         task.exception()
     except (asyncio.CancelledError, Exception):  # noqa: BLE001
-        pass
+        logger.warning("خطایِ نادیده‌گرفته‌شده در _swallow_task_result", exc_info=True)
 
 
 class RateLimiter:
@@ -238,6 +238,7 @@ class ConversationPipeline:
             int(getattr(s, "ai_context_tokens", 0) or 0),  # پنجره‌ی زمینه / ترد / GPU ⇒ ساختارِ تازه
             int(getattr(s, "ai_threads", 0) or 0),
             int(getattr(s, "ai_gpu_layers", 0) or 0),
+            bool(getattr(s, "ai_force_tools", False)),  # B2: عوض‌شدنِ «حالتِ ساده» ⇒ موتورِ تازه
             bool(getattr(s, "token_opt_max_tokens", True)),
             bool(getattr(s, "token_opt_history_window", True)),
         )
@@ -382,6 +383,7 @@ class ConversationPipeline:
         try:
             return bool(self._admins.role_of(message.platform, message.chat_id))
         except Exception:  # noqa: BLE001
+            logger.warning("خطایِ نادیده‌گرفته‌شده در _gate_exempt", exc_info=True)
             return False
 
     async def _gate_stops(self, message: IncomingMessage, transport: Transport, point: str) -> bool:
@@ -611,6 +613,8 @@ class ConversationPipeline:
 
     def _qa_enabled(self, engine, mode) -> bool:
         """پرسش‌وپاسخِ فقط‌خواندنی (حالت‌های دکمه‌ای) — فقط وقتی موتور ابزار بفهمه."""
+        if getattr(engine, "simple_mode", False):
+            return False  # «حالتِ ساده» (۱٫۲٫۳): مدلِ زیرِ ۱ میلیارد پروتکلِ ابزار را درست اجرا نمی‌کند؛ فقط پاسخِ متنیِ کوتاه
         return self._qa_agent is not None and mode.ai_qa and hasattr(engine, "chat_tools")
 
     async def flush(self, platform: str, chat_id: str) -> None:

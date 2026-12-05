@@ -305,24 +305,46 @@ def test_ai_setup_kill_switch_saved(monkeypatch, s0, dl):
     assert load_settings().ai_kill_switch is True
 
 
-def test_ai_setup_self_test_reports_honestly_without_llama(monkeypatch, s0, dl):
+def test_ai_setup_model_check_reports_each_step_honestly(monkeypatch, s0, dl, tmp_path):
+    """۱٫۲٫۳: دکمه‌ی «بررسیِ مدل» مرحله‌به‌مرحله می‌گوید؛ بدونِ مدل در مرحله‌ی ۱ می‌ایستد و هیچ نامِ فنی نشان نمی‌دهد."""
+    import struct
+
     patch_hw(monkeypatch)
     page = FakePage()  # run_thread هم‌زمان ⇒ نتیجه در همون fire دیده می‌شه
     ctl = ai_setup.build(page, "fa", s0, lambda: None)
+    assert any(getattr(c, "value", "") == "بررسیِ مدل" for c in find(ctl, "ai_test_btn").content.controls)
     fire(find(ctl, "ai_test_btn"), "on_click")
     out = find(ctl, "ai_test_result").value
-    assert "خطا" in out and "llama" in out.lower()  # صادقانه می‌گه موتور اجرا نصب نیست
+    assert "❌" in out and "مدلی انتخاب نکرده" in out and "llama" not in out.lower()
+    assert find(ctl, "ai_diag_log").visible and "model-diagnose.txt" in find(ctl, "ai_diag_log").value
+    assert find(ctl, "ai_diag_open").visible
 
     class FakeEngine:
+        fallback_note = ""
+
+        def _ensure_loaded(self):
+            pass
+
         def self_test(self):
             return True, "✅ مدل پاسخ داد: آماده‌ام"
 
         def unload(self):
             pass
 
+    model = tmp_path / "m.gguf"
+    model.write_bytes(b"GGUF" + struct.pack("<I", 3) + b"\0" * (2 * 1024 * 1024))
+    s0.model_file_path = str(model)
     monkeypatch.setattr(ai_engine, "build_engine_from_settings", lambda st: FakeEngine())
+    monkeypatch.setattr(ai_engine, "_llama_available", lambda: True)
+    import sys
+    import types as _types
+
+    fake = _types.ModuleType("llama_cpp")
+    fake.__spec__ = _types.SimpleNamespace(name="llama_cpp", loader=None, submodule_search_locations=None)
+    monkeypatch.setitem(sys.modules, "llama_cpp", fake)
     fire(find(ctl, "ai_test_btn"), "on_click")
-    assert find(ctl, "ai_test_result").value.startswith("✅")
+    assert find(ctl, "ai_test_result").value.startswith("✅") and "مدل سالم است" in find(ctl, "ai_test_result").value
+    assert find(ctl, "ai_test_btn").disabled is False and find(ctl, "ai_test_spinner").visible is False
 
 
 # ---------------------------------------------------------------- آنبوردینگ (ai_select)
@@ -482,10 +504,10 @@ def test_the_hardware_card_reports_the_build_answer_not_the_card_name(monkeypatc
     monkeypatch.setattr(hardware, "free_disk_gb_at", lambda path: 200.0)
     monkeypatch.setattr(ai_engine, "gpu_offload_available", lambda: False)
     cpu_build = collect_text(ai_select.build(FakePage(), "fa", s0, lambda: None, lambda: None, lambda: None))
-    assert "CPU" in cpu_build and "آن را می‌شناسد" not in cpu_build
+    assert "CPU" in cpu_build and "آن رو می‌شناسه" not in cpu_build
     monkeypatch.setattr(ai_engine, "gpu_offload_available", lambda: True)
     cuda_build = collect_text(ai_select.build(FakePage(), "fa", s0, lambda: None, lambda: None, lambda: None))
-    assert "آن را می‌شناسد" in cuda_build
+    assert "آن رو می‌شناسه" in cuda_build
 
 
 def test_the_gpu_warning_is_bilingual(monkeypatch, s0, dl):
@@ -617,3 +639,12 @@ def test_121_download_uses_the_curl_fallback_only_for_hashed_files(monkeypatch, 
     hub.start_download(rec)
     page.drain()
     assert seen.get("use_curl_fallback") is True
+
+
+def test_ai_setup_warns_honestly_when_the_selected_model_is_tiny(monkeypatch, dl):
+    patch_hw(monkeypatch)
+    tiny = AppSettings(business_mode="store", user_name="آزمون", model_id="qwen25-05b")
+    banner = find(ai_setup.build(FakePage(), "fa", tiny, lambda: None), "ai_tiny_banner")
+    assert banner is not None and "فقط به درد آزمایش" in collect_text(banner)
+    big = AppSettings(business_mode="store", user_name="آزمون", model_id="qwen35-4b")
+    assert find(ai_setup.build(FakePage(), "fa", big, lambda: None), "ai_tiny_banner") is None

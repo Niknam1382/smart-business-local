@@ -12,6 +12,10 @@ from datetime import datetime
 from typing import Awaitable, Callable, Optional
 
 from app.core.working_hours import _TEHRAN
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 SYS = "_sys"  # ردیف‌های داخلی (پرچمِ اعلان) در جدولِ usage؛ از شمارش‌ها مستثنا
 DEFAULT_PER_CHAT = 200
@@ -54,6 +58,7 @@ class UsageLimiter:
         try:
             return getter(platform, chat_id)
         except Exception:  # noqa: BLE001 — خرابیِ خواندنِ محدودیت هرگز نباید پاسخ‌دهی را بخواباند
+            logger.warning("خطایِ نادیده‌گرفته‌شده در _override", exc_info=True)
             return None
 
     def chat_cap(self, platform: str, chat_id: str) -> Optional[int]:

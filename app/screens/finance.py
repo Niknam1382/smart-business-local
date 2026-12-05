@@ -1,4 +1,4 @@
-"""صفحه‌ی «مالی و فاکتور» (N19): داشبورد، فاکتورها، دفتر، تنظیمات.
+"""صفحه‌ی «خلاصه‌یِ فروش و فاکتور» (N19): داشبورد، فاکتورها، دفتر، تنظیمات.
 
 **ابزارِ کمکیِ مدیریتِ فروشگاه است، نه حسابداریِ رسمی و نه اتصال به «سامانه‌ی مودیان».** همه‌ی عددها از دفترِ append-only و
 سفارش‌های واقعی می‌آن (``app/core/finance.py``)؛ هیچ آمارِ ساختگی/شمارنده‌ی جدا نیست.
@@ -23,9 +23,14 @@ from app.core.settings import save_settings
 from app.screens import common
 from app.screens.discounts import parse_toman
 from app.screens.common import fit_width
+import logging
+from types import SimpleNamespace
+
+logger = logging.getLogger(__name__)
+
 
 _S = {
-    "title": ("مالی و فاکتور", "Finance & invoices"),
+    "title": ("خلاصه‌یِ فروش و فاکتور", "Sales & invoices"),
     "subtitle": ("فروش، هزینه، سود و فاکتور — ابزارِ کمکیِ مدیریتِ فروشگاه؛ جایگزینِ حسابدارِ رسمی و سامانه‌ی مودیان نیست.", "Sales, costs, profit and invoices — a helper for running the shop; not a replacement for an accountant or the tax system."),
     "tab_dash": ("داشبورد", "Dashboard"), "tab_inv": ("فاکتورها", "Invoices"), "tab_led": ("دفتر", "Ledger"), "tab_set": ("تنظیمات", "Settings"),
     "p_today": ("امروز", "Today"), "p_7": ("۷ روز", "7 days"), "p_month": ("این ماه", "This month"), "p_prev": ("ماهِ قبل", "Last month"), "p_all": ("کل", "All"),
@@ -34,8 +39,8 @@ _S = {
     "k_gp": ("سودِ ناخالص", "Gross profit"), "k_exp": ("هزینه‌ها", "Expenses"), "k_np": ("سودِ خالص", "Net profit"),
     "k_inv": ("ارزشِ موجودی (به بهای تمام‌شده)", "Inventory value (at cost)"), "k_wait": ("منتظرِ تایید", "Awaiting confirmation"), "k_pend": ("در انتظارِ پرداخت", "Awaiting payment"),
     "unit_toman": ("تومان", "Toman"), "unit_irr": ("ریال", "IRR"),
-    "warn_cost": ("⚠️ بهای تمام‌شده‌ی {n} سفارش کامل ثبت نشده؛ سودِ ناخالص بیشتر از واقعیت نشان داده می‌شه. بهای محصولات را در «محصولات» وارد کن.", "⚠️ {n} order(s) have incomplete cost data; gross profit is overstated. Enter product costs under Products."),
-    "by_method": ("درآمد بر اساس روش", "Income by method"), "top_products": ("پرفروش‌ترین‌ها", "Top products"), "top_customers": ("بهترین مشتری‌ها", "Top customers"), "by_cat": ("هزینه‌ها بر اساس دسته", "Expenses by category"),
+    "warn_cost": ("⚠️ بهای تمام‌شده‌ی {n} سفارش کامل ثبت نشده؛ سودِ ناخالص بیشتر از واقعیت نشان داده می‌شه. بهای محصولات رو در «محصولات» وارد کن.", "⚠️ {n} order(s) have incomplete cost data; gross profit is overstated. Enter product costs under Products."),
+    "by_method": ("درآمد بر اساس روش", "Income by method"), "top_products": ("پرفروش‌ترین‌ها", "Top products"), "top_customers": ("مشتری‌هایِ پرخرید", "Top customers"), "by_cat": ("هزینه‌ها بر اساس دسته", "Expenses by category"),
     "refunds_title": ("پولِ دریافت‌شده‌ای که باید عودت بشه", "Captured payments you owe back"),
     "refunds_line": ("سفارش #{oid} — {amount} {unit} از طریق {method}", "Order #{oid} — {amount} {unit} via {method}"),
     "refunds_note": ("این سفارش‌ها با درگاه پرداخت شده‌اند ولی تأیید نشدند؛ کالا فروخته نشده، پس پول در دفترِ فروش نیامده و باید خودت عودتش بدهی.", "These orders were paid through the gateway but never confirmed; no sale is recorded, so refund them yourself."),
@@ -65,14 +70,14 @@ _S = {
     "s_nid": ("شناسه‌ی ملی/اقتصادی", "National / economic id"), "s_addr": ("نشانی", "Address"), "s_phone": ("تلفن", "Phone"),
     "s_logo": ("لوگو (مسیرِ فایلِ PNG/JPG، حداکثر ۳۰۰ کیلوبایت)", "Logo (PNG/JPG path, max 300 KB)"), "s_color": ("رنگِ اصلی (#RRGGBB)", "Accent color (#RRGGBB)"), "s_footer": ("متنِ پایینِ فاکتور", "Invoice footer text"),
     # قلم ۸: متن‌هایِ مهمِ فاکتور برایِ خودِ مالک قابلِ تغییر است + «فاکتورِ تستی» تا نتیجه را قبلِ ارسال ببیند
-    "s_fallback": ("نامِ جایگزینِ فروشگاه (اگر «نامِ فروشگاه» را خالی گذاشتی)", "Fallback shop name (if “Shop name” is empty)"),
-    "s_name_hint": ("اگر «نامِ فروشگاه» خالی باشد، نامِ شما در «آغازِ سریع»، بعد «نامِ جایگزین» و در آخر نوشتهٔ «فروشگاه» روی فاکتور می‌آید — سربرگِ فاکتور هیچ‌وقت بی‌نام نمی‌ماند.",
+    "s_fallback": ("نامِ جایگزینِ فروشگاه (اگر «نامِ فروشگاه» رو خالی گذاشتی)", "Fallback shop name (if “Shop name” is empty)"),
+    "s_name_hint": ("اگر «نامِ فروشگاه» خالی باشه، نامِ خودت در «آغازِ سریع»، بعد «نامِ جایگزین» و در آخر نوشتهٔ «فروشگاه» روی فاکتور میاد — سربرگِ فاکتور هیچ‌وقت بی‌نام نمی‌مونه.",
                     "If “Shop name” is empty, invoices use your onboarding name, then the fallback name, then the word “فروشگاه” — the header is never nameless."),
     "s_thanks": ("متنِ تشکرِ فاکتور (خالی = بدونِ متنِ تشکر)", "Invoice thank-you text (empty = none)"),
     "s_disclaimer": ("جایِ متنِ «ابزارِ کمکی…» بنویس (خالی = متنِ پیش‌فرضِ برنامه)", "Custom note instead of the default “helper tool…” line (empty = built-in text)"),
     "s_texts": ("متن‌هایِ مهمِ فاکتور (قابلِ شخصی‌سازی)", "Important invoice texts (personalizable)"),
     "t_lang": ("زبانِ متن‌هایی که می‌نویسی", "Language of the texts you write"),
-    "t_hint": ("هر خانَه را خالی بگذاری همان نوشتهٔ پیش‌فرضِ برنامه می‌مونه. متن‌ها فقط رویِ فاکتورهایِ *جدید* اثر می‌ذارن؛ فاکتورِ صادرشده تغییر نمی‌کنه.",
+    "t_hint": ("هر خانَه رو خالی بگذاری همان نوشتهٔ پیش‌فرضِ برنامه می‌مونه. متن‌ها فقط رویِ فاکتورهایِ *جدید* اثر می‌ذارن؛ فاکتورِ صادرشده تغییر نمی‌کنه.",
                "Leaving a field empty keeps the built-in wording. These texts only affect *new* invoices; issued invoices never change."),
     "t_sale": ("عنوانِ فاکتورِ فروش", "Sales invoice title"), "t_credit": ("عنوانِ فاکتورِ برگشتی", "Credit note title"),
     "t_buyer": ("برچسبِ «خریدار»", "“Customer” label"), "t_item": ("برچسبِ ستونِ «شرح کالا»", "“Item” column label"),
@@ -83,14 +88,14 @@ _S = {
     "preview_done": ("✅ فاکتورِ تستی ساخته شد — جایش: {path} (هیچ پیامی برایِ مشتری فرستاده نشد)",
                      "✅ Test invoice created — saved at: {path} (nothing was sent to any customer)"),
     "preview_failed": ("ساختنِ فاکتورِ تستی ناموفق بود: {error}", "Could not build the test invoice: {error}"),
-    "s_vat": ("مالیات بر ارزش افزوده را روی فاکتور نشان بده (قیمت‌ها «با مالیات» حساب می‌شن)", "Show VAT on invoices (prices are treated as VAT-inclusive)"),
+    "s_vat": ("مالیات بر ارزش افزوده رو روی فاکتور نشان بده (قیمت‌ها «با مالیات» حساب می‌شن)", "Show VAT on invoices (prices are treated as VAT-inclusive)"),
     "s_vat_rate": ("نرخِ مالیات (٪)", "VAT rate (%)"), "s_vat_hint": ("نرخِ عمومیِ ۱۴۰۵ طبقِ سازمانِ امورِ مالیاتی ۱۰٪ اعلام شده؛ هر زمان تغییر کرد همین‌جا عوضش کن.", "The general 2026 rate was announced as 10%; change it here if it changes."),
     "s_num": ("شماره‌گذاری", "Numbering"), "s_prefix": ("پیشوند", "Prefix"), "s_start": ("شماره‌ی شروع", "Start number"), "s_year": ("سالِ جلالی در شماره (شمارنده هر سال از نو)", "Jalali year in the number (counter restarts yearly)"),
     "s_paper": ("اندازه‌ی کاغذ", "Paper size"), "s_digits": ("ارقام", "Digits"), "digits_fa": ("فارسی", "Persian"), "digits_en": ("لاتین", "Latin"),
     "s_auto": ("ارسالِ خودکارِ فاکتور", "Automatic invoice sending"), "auto_off": ("خاموش", "Off"), "auto_on": ("بعد از تاییدِ سفارش", "After order confirmation"),
     "s_owner_copy": ("نسخه‌ای هم برای من (مالک) بفرست", "Also send me (owner) a copy"),
     "s_fees": ("کارمزدِ درگاه (٪ از مبلغِ هر فروش؛ به‌عنوانِ هزینه ثبت می‌شه)", "Gateway fees (% of each sale; recorded as an expense)"), "s_fee_bale": ("کارمزدِ بله‌پی (٪)", "Bale Pay fee (%)"),
-    "s_unit": ("واحدِ نمایش", "Display unit"), "s_mgr": ("به «مدیر» اجازه‌ی دیدنِ خلاصه‌ی مالی در ربات را بده", "Let “manager” admins view the finance summary in the bot"),
+    "s_unit": ("واحدِ نمایش", "Display unit"), "s_mgr": ("به «مدیر» اجازه‌ی دیدنِ خلاصه‌ی مالی در ربات رو بده", "Let “manager” admins view the finance summary in the bot"),
     "save": ("ذخیره", "Save"), "saved": ("✅ ذخیره شد.", "✅ Saved."),
     "no_shop": ("این بخش فقط در حالتِ «فروشگاه» هست.", "This section is only available in Shop mode."),
 }
@@ -146,9 +151,9 @@ def get_label_override(settings, key: str, lang: str) -> str:
 
 
 def set_label_override(settings, key: str, lang: str, text: str) -> str:
-    """override را کران‌دار و تمیز می‌کند و ذخیره می‌کند؛ متنِ خالی یعنی «همانِ پیش‌فرضِ برنامه».
+    """override رو کران‌دار و تمیز می‌کنه و ذخیره می‌کنه؛ متنِ خالی یعنی «همانِ پیش‌فرضِ برنامه».
 
-    متنِ *پاک‌شده* (نویسه‌های کنترلی/bidi رفته) برمی‌گردد تا صفحه در صورتِ لزوم همان را نشان بدهد."""
+    متنِ *پاک‌شده* (نویسه‌های کنترلی/bidi رفته) برمی‌گردد تا صفحه در صورتِ لزوم همان رو نشان بدهد."""
     value = fin.clean_text(text, MAX_LABEL_LEN)
     table = {lg: dict(v) for lg, v in (getattr(settings, "bot_texts", None) or {}).items() if isinstance(v, dict)}
     bucket = table.setdefault(lang, {})
@@ -177,26 +182,39 @@ def period_range(key: str, now: Optional[float] = None) -> tuple:
     return 0, 2**40
 
 
-def build(page: ft.Page, lang: str, manager, settings, product_store=None) -> ft.Control:
+def _build_part1(ctx):
+    lang = ctx.lang
+    manager = ctx.manager
+    page = ctx.page
+    settings = ctx.settings
     secondary = theme.text_secondary(page)
-    finance, invoices = manager.finance, manager.invoices
+    ctx.secondary = secondary
+    ctx.finance, ctx.invoices = manager.finance, manager.invoices
     header = common.page_header(page, ft.Icons.ACCOUNT_BALANCE_WALLET_ROUNDED, S("title", lang), S("subtitle", lang))
-    if finance is None:
-        return common.screen_frame(page, header, [ft.Text(S("no_shop", lang), size=14, color=secondary)], key="finance_page")
+    ctx.header = header
+    if ctx.finance is None:
+        return ( common.screen_frame(page, header, [ft.Text(S("no_shop", lang), size=14, color=secondary)], key="finance_page"),)
 
     st = {"tab": "dash", "period": "month", "kind": "", "query": "", "credit": None}
+    ctx.st = st
     unit = lambda: "irr" if settings.finance_unit == "irr" else "toman"  # noqa: E731
+    ctx.unit = unit
     unit_label = lambda: S(f"unit_{unit()}", lang)  # noqa: E731
+    ctx.unit_label = unit_label
 
     def show_money(irr: int) -> str:
         value = int(irr) if unit() == "irr" else fin.round_div(abs(int(irr)), 10) * (1 if irr >= 0 else -1)
         return f"{value:,}"
+    ctx.show_money = show_money
 
     notice = ft.Text("", key="fn_notice", size=12.5, visible=False)
+    ctx.notice = notice
     body = ft.Column(spacing=14)
+    ctx.body = body
 
     def say(text: str, ok: bool = True) -> None:
         notice.value, notice.color, notice.visible = text, theme.SUCCESS if ok else theme.DANGER, bool(text)
+    ctx.say = say
 
     def kpi(key: str, irr, tag: str, bad: bool = False) -> ft.Control:
         return common.card(page, ft.Column(spacing=2, controls=[
@@ -207,10 +225,10 @@ def build(page: ft.Page, lang: str, manager, settings, product_store=None) -> ft
     # ----------------------------------------------------------------- داشبورد
     def dash() -> list:
         a, b = period_range(st["period"])
-        r = finance.report(a, b)
+        r = ctx.finance.report(a, b)
 
         def chip(k: str) -> ft.Control:
-            return (ft.FilledButton if st["period"] == k else ft.OutlinedButton)(key=f"fn_period_{k}", content=S(f"p_{k}", lang), on_click=lambda _e, kk=k: (st.update(period=kk), render()))
+            return (ft.FilledButton if st["period"] == k else ft.OutlinedButton)(key=f"fn_period_{k}", content=S(f"p_{k}", lang), on_click=lambda _e, kk=k: (st.update(period=kk), ctx.render()))
 
         def listing(title_key: str, rows: list, tag: str) -> ft.Control:
             lines = [ft.Text(x, size=12.5, color=secondary) for x in rows] or [ft.Text(S("none", lang), size=12.5, color=secondary)]
@@ -230,7 +248,7 @@ def build(page: ft.Page, lang: str, manager, settings, product_store=None) -> ft
         ]
         if r.missing_cost_orders:
             controls.append(ft.Text(S("warn_cost", lang, n=r.missing_cost_orders), key="fn_warn_cost", size=12.5, color=theme.DANGER))
-        owed = finance.refunds_owed(50)
+        owed = ctx.finance.refunds_owed(50)
         if owed:
             total = sum(int(o["amount_irr"]) for o in owed)
             lines = [ft.Text(S("refunds_line", lang, oid=o["order_id"], amount=show_money(o["amount_irr"]), unit=unit_label(),
@@ -249,22 +267,26 @@ def build(page: ft.Page, lang: str, manager, settings, product_store=None) -> ft
             listing("by_cat", [f"{n}: {show_money(v)} {unit_label()}" for n, v in r.by_category], "fn_by_cat"),
         ]
         return controls
+    ctx.dash = dash
 
     # ----------------------------------------------------------------- فاکتورها
     def inv_status(inv) -> str:
         cust = inv.sent.get("customer")
         return S("inv_wait", lang) if not cust else S("inv_sent" if cust.get("ok") else "inv_fail", lang)
+    ctx.inv_status = inv_status
 
     # بازبینیِ عملکرد (قلم ۲۵): این چهار کار هر کدام شبکه (ارسالِ فاکتور به مشتری)،
     # پردازنده (ساختِ PDF) یا دیتابیس (برگشتی + ردیفِ دفتر) درگیر می‌کنند — پس همه روی
     # تردِ پس‌زمینه اجرا می‌شن تا پنجره یخ نزند (همان الگوی «خروجِ اکسل/PDF» در همین صفحه).
-    back_sw_value = lambda: bool(back_sw.value)  # noqa: E731 — خواندنِ مقدار روی همان لحظه‌ی کلیک
+    back_sw_value = lambda: bool(ctx.back_sw.value)  # noqa: E731 — خواندنِ مقدار روی همان لحظه‌ی کلیک
+    ctx.back_sw_value = back_sw_value
 
     def do_resend(inv_id: int) -> None:
         def work() -> None:
             try:
                 out = manager.send_invoice(inv_id)
             except Exception as exc:  # noqa: BLE001 — BotManagerError (ربات خاموش) و غیره
+                logger.debug("خطایِ نادیده‌گرفته‌شده در work", exc_info=True)
                 message, ok = str(exc) or S("send_off", lang), False
             else:
                 why = out.split(":", 1)[1] if ":" in out else ""
@@ -272,21 +294,23 @@ def build(page: ft.Page, lang: str, manager, settings, product_store=None) -> ft
 
             def paint() -> None:  # نقاشی فقط روی حلقه‌ی رابط (۱٫۲٫۲)
                 say(message, ok)
-                render()
+                ctx.render()
                 page.update()
 
             common.run_on_ui(page, paint)
 
         page.run_thread(work)
+    ctx.do_resend = do_resend
 
     def do_pdf(inv_id: int) -> None:
         def work() -> None:
-            inv = invoices.store.get(inv_id)
+            inv = ctx.invoices.store.get(inv_id)
             folder = None
             try:
-                path = invoices.ensure_pdf(inv)
+                path = ctx.invoices.ensure_pdf(inv)
                 message, ok, folder = S("pdf_ok", lang, path=path), True, path.parent
             except Exception as exc:  # noqa: BLE001
+                logger.debug("خطایِ نادیده‌گرفته‌شده در work", exc_info=True)
                 message, ok = str(exc), False
 
             def paint() -> None:  # نقاشی فقط روی حلقه‌ی رابط (۱٫۲٫۲)
@@ -298,11 +322,27 @@ def build(page: ft.Page, lang: str, manager, settings, product_store=None) -> ft
             common.run_on_ui(page, paint)
 
         page.run_thread(work)
+    ctx.do_pdf = do_pdf
+
+
+def _build_part2(ctx):
+    back_sw_value = ctx.back_sw_value
+    do_pdf = ctx.do_pdf
+    do_resend = ctx.do_resend
+    inv_status = ctx.inv_status
+    lang = ctx.lang
+    page = ctx.page
+    say = ctx.say
+    secondary = ctx.secondary
+    show_money = ctx.show_money
+    st = ctx.st
+    unit = ctx.unit
+    unit_label = ctx.unit_label
 
     def do_credit(inv_id: int) -> None:
         if st["credit"] != inv_id:  # دو مرحله‌ای: اول «مطمئنی؟»
             st["credit"] = inv_id
-            render()
+            ctx.render()
             page.update()
             return
         st["credit"] = None
@@ -310,14 +350,14 @@ def build(page: ft.Page, lang: str, manager, settings, product_store=None) -> ft
 
         def work() -> None:
             try:
-                cn = invoices.credit_note(inv_id, cogs_back=back)
+                cn = ctx.invoices.credit_note(inv_id, cogs_back=back)
                 message, ok = S("credit_done", lang, number=cn.number), True
             except InvoiceError as exc:
                 message, ok = str(exc), False
 
             def paint() -> None:  # نقاشی فقط روی حلقه‌ی رابط (۱٫۲٫۲)
                 say(message, ok)
-                render()
+                ctx.render()
                 page.update()
 
             common.run_on_ui(page, paint)
@@ -325,6 +365,7 @@ def build(page: ft.Page, lang: str, manager, settings, product_store=None) -> ft
         page.run_thread(work)
 
     back_sw = ft.Switch(key="fn_credit_back", label=S("credit_back", lang), value=False)
+    ctx.back_sw = back_sw
     issue_tf = ft.TextField(key="fn_issue_order", label=S("issue_order", lang), width=220, border_radius=10)
 
     def do_issue(_e=None) -> None:
@@ -336,14 +377,14 @@ def build(page: ft.Page, lang: str, manager, settings, product_store=None) -> ft
                 message, ok = S("bad", lang, label=S("issue_order", lang)), False
             else:
                 try:
-                    inv = invoices.issue(order)
+                    inv = ctx.invoices.issue(order)
                     message, ok = S("issued", lang, number=inv.number), True
                 except InvoiceError as exc:
                     message, ok = str(exc), False
 
             def paint() -> None:  # نقاشی فقط روی حلقه‌ی رابط (۱٫۲٫۲)
                 say(message, ok)
-                render()
+                ctx.render()
                 page.update()
 
             common.run_on_ui(page, paint)
@@ -351,49 +392,58 @@ def build(page: ft.Page, lang: str, manager, settings, product_store=None) -> ft
         page.run_thread(work)
 
     def order_lookup(order_id: int):
-        return finance._orders.get(order_id)  # noqa: SLF001 — همان OrderStoreِ مدیر
+        return ctx.finance._orders.get(order_id)  # noqa: SLF001 — همان OrderStoreِ مدیر
 
     search_tf = ft.TextField(key="fn_inv_search", label=S("inv_search", lang), width=fit_width(page, 340), border_radius=10, value=st["query"],
-                             on_submit=lambda e: (st.update(query=e.control.value or ""), render()))
+                             on_submit=lambda e: (st.update(query=e.control.value or ""), ctx.render()))
 
     def invs() -> list:
         rows = []
-        for inv in invoices.store.list(st["query"], limit=100):
+        for inv in ctx.invoices.store.list(st["query"], limit=100):
             buyer = inv.buyer.get("name") or "—"
             title = S("inv_row", lang, number=inv.number, date=jalali.format_ts(inv.issued_ts), buyer=buyer, total=show_money(inv.total_irr), unit=unit_label())
             actions = [ft.TextButton(key=f"fn_inv_pdf_{inv.id}", content=S("make_pdf", lang), on_click=lambda _e, i=inv.id: do_pdf(i))]
             if not inv.is_credit:
                 actions.append(ft.TextButton(key=f"fn_inv_resend_{inv.id}", content=S("resend", lang), on_click=lambda _e, i=inv.id: do_resend(i)))
-                if invoices.store.return_note_for(inv.id) is None:
+                if ctx.invoices.store.return_note_for(inv.id) is None:
                     actions.append(ft.TextButton(key=f"fn_inv_credit_{inv.id}", content=S("credit_sure" if st["credit"] == inv.id else "credit", lang), on_click=lambda _e, i=inv.id: do_credit(i)))
             rows.append(ft.Column(spacing=2, controls=[ft.Text(("↩️ " if inv.is_credit else "") + title, size=13, weight=ft.FontWeight.W_600), ft.Text(inv_status(inv), size=12, color=secondary), ft.Row(spacing=6, wrap=True, controls=actions)]))
         return rows or [ft.Text(S("inv_none", lang), size=13, color=secondary)]
 
     def invoices_tab() -> list:
         return [
-            ft.Row(spacing=10, wrap=True, controls=[search_tf, ft.OutlinedButton(key="fn_inv_find", content=S("led_filter", lang), on_click=lambda _e: (st.update(query=search_tf.value or ""), render()))]),
+            ft.Row(spacing=10, wrap=True, controls=[search_tf, ft.OutlinedButton(key="fn_inv_find", content=S("led_filter", lang), on_click=lambda _e: (st.update(query=search_tf.value or ""), ctx.render()))]),
             ft.Row(spacing=10, wrap=True, controls=[issue_tf, ft.FilledButton(key="fn_issue", content=S("issue", lang), on_click=do_issue), back_sw]),
             common.card(page, ft.Column(key="fn_inv_list", spacing=10, controls=invs()), padding=14),
         ]
+    ctx.invoices_tab = invoices_tab
 
     # --------------------------------------------------------------------- دفتر
     kind_dd = ft.Dropdown(key="fn_led_kind", label=S("led_kind", lang), width=150, border_radius=10, value="expense",
                           options=[ft.DropdownOption(key=k, text=S(f"kind_{k}", lang)) for k in fin.MANUAL_KINDS])
+    ctx.kind_dd = kind_dd
     cat_dd = ft.Dropdown(key="fn_led_cat", label=S("led_cat", lang), width=200, border_radius=10)
+    ctx.cat_dd = cat_dd
     amount_tf = ft.TextField(key="fn_led_amount", width=190, border_radius=10)
+    ctx.amount_tf = amount_tf
     acct_dd = ft.Dropdown(key="fn_led_account", label=S("led_account", lang), width=150, border_radius=10, value="cash",
                           options=[ft.DropdownOption(key=k, text=fin.ACCOUNT_LABEL_FA[k]) for k in fin.ACCOUNTS])
+    ctx.acct_dd = acct_dd
     date_tf = ft.TextField(key="fn_led_date", label=S("led_date", lang), width=200, border_radius=10)
+    ctx.date_tf = date_tf
     note_tf = ft.TextField(key="fn_led_note", label=S("led_note", lang), width=fit_width(page, 300), border_radius=10, max_length=fin.MAX_NOTE)
+    ctx.note_tf = note_tf
     filter_dd = ft.Dropdown(key="fn_led_filter", label=S("led_filter", lang), width=160, border_radius=10, value=st["kind"] or "all",
                             options=[ft.DropdownOption(key="all", text=S("all", lang)), *[ft.DropdownOption(key=k, text=S(f"kind_{k}", lang)) for k in fin.KINDS]],
-                            on_select=lambda e: (st.update(kind="" if e.control.value == "all" else e.control.value), render()))
+                            on_select=lambda e: (st.update(kind="" if e.control.value == "all" else e.control.value), ctx.render()))
+    ctx.filter_dd = filter_dd
 
     def fill_categories(_e=None) -> None:
-        cats = finance.categories(kind_dd.value or "expense")
+        cats = ctx.finance.categories(kind_dd.value or "expense")
         cat_dd.options = [ft.DropdownOption(key=c["key"], text=c["name"]) for c in cats]
         if cat_dd.value not in {c["key"] for c in cats}:
             cat_dd.value = cats[0]["key"] if cats else None
+    ctx.fill_categories = fill_categories
 
     kind_dd.on_select = lambda e: (fill_categories(), page.update())
 
@@ -410,21 +460,23 @@ def build(page: ft.Page, lang: str, manager, settings, product_store=None) -> ft
                 say(str(exc), False)
                 return page.update()
         try:
-            finance.add_entry(kind_dd.value, amount, cat_dd.value or "", acct_dd.value or "cash", note_tf.value or "", ts=ts)
+            ctx.finance.add_entry(kind_dd.value, amount, cat_dd.value or "", acct_dd.value or "cash", note_tf.value or "", ts=ts)
         except fin.FinanceError as exc:
             say(str(exc), False)
             return page.update()
         amount_tf.value = note_tf.value = date_tf.value = ""
         say(S("led_added", lang), True)
-        render()
+        ctx.render()
+    ctx.do_add = do_add
 
     def do_reverse(eid: int) -> None:
         try:
-            finance.reverse(eid)
+            ctx.finance.reverse(eid)
             say(S("reversed", lang), True)
         except fin.FinanceError as exc:
             say(str(exc), False)
-        render()
+        ctx.render()
+    ctx.do_reverse = do_reverse
 
     def do_export(_e=None) -> None:
         from app.core.paths import get_app_data_dir
@@ -432,22 +484,45 @@ def build(page: ft.Page, lang: str, manager, settings, product_store=None) -> ft
         folder = get_app_data_dir() / "exports"
         folder.mkdir(parents=True, exist_ok=True)
         path = folder / f"ledger-{jalali.format_ts(time.time(), digits='en').replace('/', '-')}.csv"
-        path.write_text(finance.export_csv(), encoding="utf-8")
+        path.write_text(ctx.finance.export_csv(), encoding="utf-8")
         say(S("exported", lang, path=path), True)
         common.open_folder(folder)
         page.update()
+    ctx.do_export = do_export
+
+
+def _build_part3(ctx):
+    acct_dd = ctx.acct_dd
+    amount_tf = ctx.amount_tf
+    cat_dd = ctx.cat_dd
+    date_tf = ctx.date_tf
+    do_add = ctx.do_add
+    do_export = ctx.do_export
+    do_reverse = ctx.do_reverse
+    fill_categories = ctx.fill_categories
+    filter_dd = ctx.filter_dd
+    kind_dd = ctx.kind_dd
+    lang = ctx.lang
+    note_tf = ctx.note_tf
+    page = ctx.page
+    say = ctx.say
+    secondary = ctx.secondary
+    settings = ctx.settings
+    show_money = ctx.show_money
+    st = ctx.st
+    unit_label = ctx.unit_label
 
     def do_report(fmt: str, _e=None) -> None:
         """کارنامه‌ی مالیِ **همان بازه‌ای که کاربر در داشبورد دیده**: ردیف‌هایِ دفتر + جمع‌هایِ KPI،
-        در فایلِ اکسل یا PDFِ راست‌به‌چپ. فایل در ``<داده>/reports`` می‌نشیند و پوشه‌اش باز می‌شود
+        در فایلِ اکسل یا PDFِ راست‌به‌چپ. فایل در ``<داده>/reports`` می‌نشیند و پوشه‌اش باز می‌شه
         (همان تجربه‌ی «ساخت/نمایشِ PDF»ِ فاکتور)."""
 
         def work() -> None:
             a, b = period_range(st["period"])
             try:
                 data = report_xlsx.finance_report(
-                    finance.report(a, b),
-                    finance.list_entries(start_ts=a, end_ts=b, kind=st["kind"], limit=report_xlsx.MAX_ROWS),
+                    ctx.finance.report(a, b),
+                    ctx.finance.list_entries(start_ts=a, end_ts=b, kind=st["kind"], limit=report_xlsx.MAX_ROWS),
                     shop_name=report_xlsx.shop_name_of(settings),
                 )
                 path = report_pdf.write_pdf(data, digits=settings.invoice_digits or "fa",
@@ -468,12 +543,13 @@ def build(page: ft.Page, lang: str, manager, settings, product_store=None) -> ft
             common.run_on_ui(page, paint)
 
         page.run_thread(work)
+    ctx.do_report = do_report
 
     def ledger_tab() -> list:
         fill_categories()
         amount_tf.label = S("led_amount", lang, unit=unit_label())
         rows = []
-        for e in finance.list_entries(kind=st["kind"], limit=200):
+        for e in ctx.finance.list_entries(kind=st["kind"], limit=200):
             tag = S("tag_reversal", lang) if e.reverses_id else (S("tag_rev", lang) if e.reversed_by_id else "")
             sign = -1 if e.reverses_id else 1
             line = f"{jalali.format_ts(e.ts)} — {S(f'kind_{e.kind}', lang)} — {e.category} — {show_money(sign * e.amount_irr)} {unit_label()} {tag} {e.note}".strip()
@@ -484,6 +560,7 @@ def build(page: ft.Page, lang: str, manager, settings, product_store=None) -> ft
             ft.Row(spacing=10, wrap=True, controls=[filter_dd, ft.OutlinedButton(key="fn_led_export", content=S("export", lang), icon=ft.Icons.DOWNLOAD_ROUNDED, on_click=do_export)]),
             common.card(page, ft.Column(key="fn_led_list", spacing=4, controls=rows or [ft.Text(S("led_none", lang), size=13, color=secondary)]), padding=14),
         ]
+    ctx.ledger_tab = ledger_tab
 
     # ------------------------------------------------------------------ تنظیمات
     def pct(bp: int) -> str:
@@ -519,6 +596,7 @@ def build(page: ft.Page, lang: str, manager, settings, product_store=None) -> ft
         "unit": ft.Dropdown(key="fn_set_unit", label=S("s_unit", lang), width=140, border_radius=10, value=settings.finance_unit, options=[ft.DropdownOption(key=k, text=S(f"unit_{k}", lang)) for k in ("toman", "irr")]),
         "mgr": ft.Switch(key="fn_set_mgr", label=S("s_mgr", lang), value=settings.finance_manager_access),
     }
+    ctx.f = f
 
     # هفتِ برچسبِ مهمِ فاکتور، برایِ زبانی که بالا انتخاب شده (خالی = متنِ پیش‌فرضِ برنامه)
     for _lbl_key, _text_key in _LABEL_FIELDS:
@@ -530,7 +608,7 @@ def build(page: ft.Page, lang: str, manager, settings, product_store=None) -> ft
         lg = f["text_lang"].value or invoice_text_lang_of(settings)
         for _key, _text_key in _LABEL_FIELDS:
             f[f"lbl_{_key}"].value = get_label_override(settings, _key, lg)
-        render()
+        ctx.render()
 
     f["text_lang"].on_select = load_text_fields
 
@@ -542,7 +620,7 @@ def build(page: ft.Page, lang: str, manager, settings, product_store=None) -> ft
             (vat_bp is None or vat_bp == 0 and f["vat"].value, "s_vat_rate"), (bale_bp is None, "s_fee_bale"),
             (not start.isdigit() or not 1 <= int(start) <= 10**9, "s_start"),
             (not re.fullmatch(r"#[0-9a-fA-F]{6}", (f["color"].value or "").strip()), "s_color"),
-            (bool(logo) and not logo_ok(logo), "s_logo"),
+            (bool(logo) and not ctx.logo_ok(logo), "s_logo"),
         ]
         for bad, label in checks:
             if bad:
@@ -567,20 +645,38 @@ def build(page: ft.Page, lang: str, manager, settings, product_store=None) -> ft
             set_label_override(settings, _key, texts_lang, f[f"lbl_{_key}"].value)
         save_settings(settings)
         say(S("saved", lang), True)
-        render()
+        ctx.render()
+    ctx.do_save = do_save
+
+
+def _build_part4(ctx):
+    body = ctx.body
+    dash = ctx.dash
+    do_report = ctx.do_report
+    do_save = ctx.do_save
+    f = ctx.f
+    invoices_tab = ctx.invoices_tab
+    lang = ctx.lang
+    ledger_tab = ctx.ledger_tab
+    notice = ctx.notice
+    page = ctx.page
+    say = ctx.say
+    secondary = ctx.secondary
+    st = ctx.st
 
     def do_preview(_e=None) -> None:
         """«🧪 فاکتورِ تستی»: یکِ فاکتورِ *نمونه* با تنظیماتِ خودِ مالک، در همان پوشهٔ PDFها.
 
-        نه دیتابیسی می‌خواند/می‌نویسد و نه پیامی به مشتری می‌رود (``InvoiceService.preview``); برایِ همین
-        روی تردِ پس‌زمینه می‌رود و نتیجه/خطا صادقانه به فارسی همان‌جا نوشته می‌شود."""
+        نه دیتابیسی می‌خونه/می‌نویسد و نه پیامی به مشتری می‌ره (``InvoiceService.preview``); برایِ همین
+        روی تردِ پس‌زمینه می‌ره و نتیجه/خطا صادقانه به فارسی همان‌جا نوشته می‌شه."""
 
         def work() -> None:
             folder = None
             try:
-                path = invoices.preview()
+                path = ctx.invoices.preview()
                 message, ok, folder = S("preview_done", lang, path=path), True, path.parent
             except Exception as exc:  # noqa: BLE001 — نبودِ فونت/هاردِ پر = پیامِ فارسی، نه کرش
+                logger.debug("خطایِ نادیده‌گرفته‌شده در work", exc_info=True)
                 message, ok = S("preview_failed", lang, error=str(exc) or type(exc).__name__), False
 
             def paint() -> None:  # نقاشی فقط روی حلقه‌ی رابط (۱٫۲٫۲)
@@ -597,11 +693,12 @@ def build(page: ft.Page, lang: str, manager, settings, product_store=None) -> ft
         from app.core.invoice_pdf import _load_logo
 
         return _load_logo(path) is not None
+    ctx.logo_ok = logo_ok
 
     def settings_tab() -> list:
         head = lambda key: ft.Text(S(key, lang), size=15, weight=ft.FontWeight.W_700)  # noqa: E731
         preview_btn = ([ft.OutlinedButton(key="fn_preview_invoice", content=S("preview_invoice", lang), icon=ft.Icons.SCIENCE_OUTLINED, on_click=do_preview)]
-                       if invoices is not None else [])
+                       if ctx.invoices is not None else [])
         return [common.card(page, ft.Column(spacing=12, controls=[
             head("s_seller"), ft.Text(S("s_name_hint", lang), size=11.5, color=secondary), ft.Row(spacing=10, wrap=True, controls=[f["name"], f["legal"], f["nid"], f["phone"]]), f["addr"], f["logo"], ft.Row(spacing=10, wrap=True, controls=[f["color"], f["paper"], f["digits"]]), f["footer"],
             head("s_texts"), ft.Text(S("t_hint", lang), size=11.5, color=secondary),
@@ -635,6 +732,19 @@ def build(page: ft.Page, lang: str, manager, settings, product_store=None) -> ft
         body.controls = [switcher, reports, notice, *tabs[st["tab"]]()]
         if update:
             page.update()
+    ctx.render = render
 
     render(update=False)
+
+
+def build(page: ft.Page, lang: str, manager, settings, product_store=None) -> ft.Control:
+    ctx = SimpleNamespace(lang=lang, manager=manager, page=page, settings=settings)
+    _early = _build_part1(ctx)
+    if _early is not None:
+        return _early[0]
+    _build_part2(ctx)
+    _build_part3(ctx)
+    _build_part4(ctx)
+    body = ctx.body
+    header = ctx.header
     return common.screen_frame(page, header, [body], key="finance_page")

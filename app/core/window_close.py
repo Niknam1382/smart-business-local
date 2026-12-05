@@ -66,7 +66,7 @@ def _set_window(page: ft.Page, **values) -> None:
         try:
             setattr(page.window, name, value)
         except Exception:  # noqa: BLE001 — وب/تست: پنجره‌ی واقعی نیست
-            pass
+            logger.warning("خطایِ نادیده‌گرفته‌شده در _set_window", exc_info=True)
 
 
 def _hide(page: ft.Page) -> None:
@@ -76,7 +76,7 @@ def _hide(page: ft.Page) -> None:
     try:
         page.update()
     except Exception:  # noqa: BLE001 — وب/تست
-        pass
+        logger.warning("خطایِ نادیده‌گرفته‌شده در _hide", exc_info=True)
 
 
 def _force_exit_allowed() -> bool:
@@ -110,7 +110,7 @@ def _quit(page: ft.Page, on_quit: Optional[Callable[[], None]] = None) -> None:
     try:
         page.update()
     except Exception:  # noqa: BLE001 — وب/تست
-        pass
+        logger.warning("خطایِ نادیده‌گرفته‌شده در _quit", exc_info=True)
     _arm_force_exit()
     for name in ("destroy", "close"):
         closer = getattr(page.window, name, None)
@@ -124,10 +124,12 @@ def _quit(page: ft.Page, on_quit: Optional[Callable[[], None]] = None) -> None:
             except TypeError:
                 pass  # fakeِ تست: تابعِ معمولی است → مسیرِ sync
             except Exception:  # noqa: BLE001 — loopِ نبود/بسته‌شدنِ صفحه
+                logger.warning("خطایِ نادیده‌گرفته‌شده در _quit", exc_info=True)
                 continue
         try:
             result = closer()
         except Exception:  # noqa: BLE001
+            logger.warning("خطایِ نادیده‌گرفته‌شده در _quit", exc_info=True)
             continue
         if inspect.iscoroutine(result):  # هیچ loopی نیست: coroutine را باز می‌کنیم تا هشدار ندهد
             result.close()
@@ -144,7 +146,7 @@ def _close_dialog(page: ft.Page, dialog: ft.Control) -> None:
             popper()
             return
         except Exception:  # noqa: BLE001
-            pass
+            logger.warning("خطایِ نادیده‌گرفته‌شده در _close_dialog", exc_info=True)
     overlay = getattr(page, "overlay", None)
     if isinstance(overlay, list) and dialog in overlay:
         overlay.remove(dialog)
@@ -198,7 +200,7 @@ def _ask(page: ft.Page, state, save, on_quit: Optional[Callable[[], None]] = Non
             show(dialog)
             return
         except Exception:  # noqa: BLE001 — باز هم نشد: حداقل در overlay می‌گذاریمش
-            pass
+            logger.warning("خطایِ نادیده‌گرفته‌شده در _ask", exc_info=True)
     overlay = getattr(page, "overlay", None)
     if isinstance(overlay, list):
         overlay.append(dialog)

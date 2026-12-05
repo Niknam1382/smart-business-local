@@ -1,8 +1,8 @@
 """پیشنهادِ خودکارِ شتابِ گرافیکی (۱٫۲٫۰).
 
-اگر کارتِ NVIDIA روی ویندوز پیدا شود و «بسته‌ی شتاب» نصب نباشد، یک‌بار (در هر اجرا؛ و تا وقتی کاربر «دیگر نپرس» نزده)
-دیالوگی با حجمِ دقیق و علتِ دانلود نشان داده می‌شود. هیچ‌چیز بدونِ اجازه‌ی صریحِ کاربر دانلود نمی‌شود. نصب، راستی‌آزمایی،
-فعال‌سازی و rollbackِ خودکار همه در ``gpu_pack`` است؛ اینجا فقط درخواست و نمایشِ پیشرفت است. مسیرِ CPU همیشه سالم می‌ماند.
+اگر کارتِ NVIDIA روی ویندوز پیدا شود و «بسته‌ی شتاب» نصب نباشه، یک‌بار (در هر اجرا؛ و تا وقتی کاربر «دیگر نپرس» نزده)
+دیالوگی با حجمِ دقیق و علتِ دانلود نشان داده می‌شه. هیچ‌چیز بدونِ اجازه‌ی صریحِ کاربر دانلود نمی‌شه. نصب، راستی‌آزمایی،
+فعال‌سازی و rollbackِ خودکار همه در ``gpu_pack`` است؛ اینجا فقط درخواست و نمایشِ پیشرفت است. مسیرِ CPU همیشه سالم می‌مونه.
 """
 
 from __future__ import annotations
@@ -15,12 +15,16 @@ from app import theme
 from app.core import gpu_pack
 from app.screens import common
 from app.screens.gpu_card import S
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 _OFFERED = {"done": False}
 
 
 def should_offer(settings, st) -> bool:
-    """فقط وقتی پیشنهاد بده که واقعاً به کاربر کمک می‌کند."""
+    """فقط وقتی پیشنهاد بده که واقعاً به کاربر کمک می‌کنه."""
     if not (st.windows and st.supported and st.has_nvidia):
         return False
     if st.active or st.installed:
@@ -31,7 +35,7 @@ def should_offer(settings, st) -> bool:
 
 
 def maybe_offer(page: ft.Page, lang: str, settings, save, pack=None, once: bool = True) -> bool:
-    """اگر لازم بود دیالوگ را نشان می‌دهد؛ ``True`` یعنی نشان داده شد. هرگز استثنا نمی‌اندازد."""
+    """اگر لازم بود دیالوگ رو نشان می‌ده؛ ``True`` یعنی نشان داده شد. هرگز استثنا نمی‌اندازد."""
     g = pack or gpu_pack
     if os.environ.get("SMART_BUSINESS_NO_GPU_OFFER") == "1":  # تست‌ها/اجرای بی‌سر: هرگز دیالوگ نشان نده
         return False
@@ -43,10 +47,11 @@ def maybe_offer(page: ft.Page, lang: str, settings, save, pack=None, once: bool 
             return False
         sizes = list(g.describe_sizes(settings.gpu_pack_cuda or ""))
     except Exception:  # noqa: BLE001 — پیشنهادِ اختیاری نباید برنامه را بشکند
+        logger.debug("خطایِ نادیده‌گرفته‌شده در maybe_offer", exc_info=True)
         return False
     _OFFERED["done"] = True
     total_mb = round(sum(mb for _n, mb in sizes), 1)
-    ui = {"busy": False, "cancel": False}
+    ui = {"busy": False, "cancel": False, "close_after": False}
     note = ft.Text("", key="gpu_offer_note", size=12.5, selectable=True, visible=False)
     bar = ft.ProgressBar(key="gpu_offer_bar", visible=False, color=theme.PRIMARY)
 
@@ -57,26 +62,39 @@ def maybe_offer(page: ft.Page, lang: str, settings, save, pack=None, once: bool 
                 pop()
                 return
             except Exception:  # noqa: BLE001
-                pass
+                logger.debug("خطایِ نادیده‌گرفته‌شده در close", exc_info=True)
         dialog.open = False
+        page.update()
+
+    def _stop_then_close() -> None:
+        """دانلود در جریان است: فوراً «در حالِ لغو…»، دکمه‌ها قفل، و دیالوگ فقط بعد از پایانِ واقعی بسته می‌شه."""
+        ui["cancel"], ui["close_after"] = True, True
+        for button in (install_btn, later_btn, never_btn):
+            button.disabled = True
+        note.value, note.color, note.visible = S("cancelling", lang), theme.INFO, True
         page.update()
 
     def later(_e=None) -> None:
         if ui["busy"]:
-            ui["cancel"] = True
+            _stop_then_close()
+            return
         close()
 
     def never(_e=None) -> None:
-        if ui["busy"]:
-            ui["cancel"] = True
         settings.gpu_offer_dismissed = True
         save()
+        if ui["busy"]:
+            _stop_then_close()
+            return
         close()
 
     def tick(done: int, total: int, phase: str = "download") -> None:
         def paint() -> None:
             bar.value = (done / total) if total else 0.0
             bar.visible = True
+            if phase in ("extract", "verify") and not ui["close_after"]:
+                later_btn.disabled = never_btn.disabled = True
+                note.value, note.color, note.visible = S("checking", lang), theme.INFO, True
             page.update()
 
         common.run_on_ui(page, paint)
@@ -84,6 +102,10 @@ def maybe_offer(page: ft.Page, lang: str, settings, save, pack=None, once: bool 
     def finish(result, error) -> None:
         ui["busy"] = False
         bar.visible = False
+        later_btn.disabled = never_btn.disabled = False
+        if ui["close_after"]:
+            close()
+            return
         if error is not None:
             install_btn.disabled = False
             note.value, note.color = S("failed", lang, detail=error or "—"), theme.WARNING
@@ -115,12 +137,15 @@ def maybe_offer(page: ft.Page, lang: str, settings, save, pack=None, once: bool 
             try:
                 result = g.install(settings=settings, cuda=settings.gpu_pack_cuda or "", progress_cb=tick, cancel_cb=lambda: ui["cancel"])
             except Exception as exc:  # noqa: BLE001 — GpuPackError و هر خطای دیگر: علتِ روشن، بدونِ نیمه‌کاری
+                logger.debug("خطایِ نادیده‌گرفته‌شده در worker", exc_info=True)
                 error = str(exc) or type(exc).__name__
             common.run_on_ui(page, lambda: finish(result, error))
 
         page.run_thread(worker)
 
     install_btn = ft.FilledButton(key="gpu_offer_install", content=S("offer_yes", lang, mb=total_mb), icon=ft.Icons.BOLT_ROUNDED, on_click=do_install)
+    later_btn = ft.TextButton(key="gpu_offer_later", content=S("offer_later", lang), on_click=later)
+    never_btn = ft.TextButton(key="gpu_offer_never", content=S("offer_never", lang), on_click=never)
     dialog = ft.AlertDialog(
         key="gpu_offer_dialog",
         modal=True,
@@ -132,8 +157,8 @@ def maybe_offer(page: ft.Page, lang: str, settings, save, pack=None, once: bool 
         ])),
         actions=[
             install_btn,
-            ft.TextButton(key="gpu_offer_later", content=S("offer_later", lang), on_click=later),
-            ft.TextButton(key="gpu_offer_never", content=S("offer_never", lang), on_click=never),
+            later_btn,
+            never_btn,
         ],
         actions_alignment=ft.MainAxisAlignment.END,
     )
@@ -147,5 +172,6 @@ def maybe_offer(page: ft.Page, lang: str, settings, save, pack=None, once: bool 
                 overlay.append(dialog)
                 page.update()
     except Exception:  # noqa: BLE001
+        logger.debug("خطایِ نادیده‌گرفته‌شده در maybe_offer", exc_info=True)
         return False
     return True

@@ -12,6 +12,10 @@ import os
 import sys
 from pathlib import Path
 from typing import Optional
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 LOCK_NAME = ".instance.lock"
 BUSY = "busy"  # مقدارِ بازگشتیِ acquire وقتی نسخه‌ی دیگری باز است
@@ -63,6 +67,7 @@ def acquire(data_dir: Optional[Path] = None):
         _handle = handle
         return handle
     except Exception:  # noqa: BLE001 — قفل نباید برنامه را از کار بیندازد
+        logger.warning("خطایِ نادیده‌گرفته‌شده در acquire", exc_info=True)
         return None
 
 
@@ -73,7 +78,7 @@ def release() -> None:
         try:
             handle.close()
         except Exception:  # noqa: BLE001
-            pass
+            logger.warning("خطایِ نادیده‌گرفته‌شده در release", exc_info=True)
 
 
 BUSY_TITLE = "کسب‌وکار هوشمند"
@@ -93,5 +98,5 @@ def notify_busy() -> None:
             ctypes.windll.user32.MessageBoxW(None, BUSY_TEXT, BUSY_TITLE, 0x40)
             return
     except Exception:  # noqa: BLE001
-        pass
+        logger.warning("خطایِ نادیده‌گرفته‌شده در notify_busy", exc_info=True)
     print(BUSY_TEXT, file=sys.stderr)

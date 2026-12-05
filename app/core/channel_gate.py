@@ -238,6 +238,7 @@ class ChannelGate:
             try:
                 status = str(await self._checker(platform, ch.channel, str(user_id)) or "").strip().lower()
             except Exception as exc:  # noqa: BLE001 — هر خطا = fail-open
+                logger.warning("خطایِ نادیده‌گرفته‌شده در check", exc_info=True)
                 degraded = True
                 await self._report(ch, exc)
                 continue

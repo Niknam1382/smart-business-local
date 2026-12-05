@@ -1,18 +1,24 @@
 name: پیشنهاد قابلیت | Feature request
-description: ایده‌ای برای بهتر شدن برنامه | An idea to improve the app
+description: ایده‌ای برای بهتر شدنِ برنامه | An idea to improve the app
 labels: ["enhancement"]
 body:
   - type: textarea
     id: problem
     attributes:
       label: چه مشکلی داری؟ | What problem are you solving?
+      description: یه موقعیتِ واقعی از فروشگاهت بگو، نه فقط اسمِ قابلیت. | Describe a real situation from your shop, not only the feature name.
     validations:
       required: true
   - type: textarea
     id: idea
     attributes:
-      label: راه‌حل پیشنهادی | Proposed solution
+      label: راه‌حلِ پیشنهادی | Proposed solution
   - type: textarea
     id: alternatives
     attributes:
       label: جایگزین‌هایی که فکر کردی | Alternatives considered
+  - type: markdown
+    attributes:
+      value: |
+        قابلیت‌هایی که عمداً نمی‌ذاریم (مثلاً دادنِ ابزارِ سبد یا پرداخت به هوش مصنوعی) توی [نقشهٔ راه](../blob/main/docs/ROADMAP.md) نوشته شده.
+        Ideas we decided against on purpose are listed in the roadmap.

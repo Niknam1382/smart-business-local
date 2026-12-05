@@ -51,6 +51,14 @@ def github_repo_url() -> str:
     return f"https://github.com/{GITHUB_REPO}"
 
 
+def server_mode_doc_url() -> str:
+    return f"{github_repo_url()}/blob/main/docs/SERVER_MODE.fa.md"
+
+
+def third_party_notices_url() -> str:
+    return f"{github_repo_url()}/blob/main/THIRD-PARTY-NOTICES.md"
+
+
 def github_releases_url() -> str:
     return f"{github_repo_url()}/releases"
 

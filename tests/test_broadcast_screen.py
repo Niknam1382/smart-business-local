@@ -440,3 +440,16 @@ def test_english_ui(tmp_path, monkeypatch):
     r.click("bc_confirm")
     assert "Sending" in r.history_text() and "started" in r.notice()[0]
     r.cleanup()
+
+
+def test_confirmation_shows_the_antispam_reminder_with_the_owners_daily_cap(rig):
+    """H4 (۱.۲.۳): یادآوریِ ضداسپم هنگامِ تأیید؛ بدونِ ادعایِ جزئیاتِ قانون، با سقفِ روزانه‌یِ خودِ مالک."""
+    assert rig.f("bc_spam_reminder").value == ""  # پیش از تأیید خالی
+    rig.type(text="تخفیفِ آخرِ هفته")
+    rig.click("bc_start")
+    reminder = rig.f("bc_spam_reminder").value
+    assert "ضداسپم" in reminder and "تلگرام و بله" in reminder and "ممکنه ربات رو محدود یا مسدود کنن" in reminder
+    assert f"{rig.manager.broadcasts.cap()} پیامِ همگانی" in reminder
+    for claim in ("طبق قانون", "ماده", "جریمه", "تضمین", "حتماً مسدود"):
+        assert claim not in reminder
+    assert rig.f("bc_confirm_row").visible and reminder in collect_text(rig.f("bc_confirm_row"))

@@ -171,7 +171,7 @@ def test_telegram_customer_full_button_card_to_card_purchase_and_owner_confirm(t
         # صاحب فروشگاه از صفحه‌ی سفارش‌ها تایید می‌کند ← تاییدیه به مشتری
         control = orders_screen.build(FakePage(), "fa", orders, manager)
         fire(find(control, f"confirm_{order.id}"), "on_click")
-        assert wait_until(lambda: got(tg, 10, "سفارشتون تایید شد"), timeout=20)
+        assert wait_until(lambda: got(tg, 10, "سفارشتون تأیید شد"), timeout=20)
         assert products.get(pid).stock_quantity == 3 and orders.available_quantity(pid) == 3
     finally:
         manager.stop(timeout=10)
@@ -223,7 +223,7 @@ def test_bale_pay_payment_is_auto_confirmed_and_routed_to_telegram(tmp_path, tg,
         wait_status(orders, oid, STATUS_CONFIRMED)
         assert orders.get(oid).payment_method == METHOD_BALE_PAY
         assert wait_until(lambda: products.get(pid).stock_quantity == 1, timeout=20), "بعد از تایید، موجودی کم می‌شه"
-        assert wait_until(lambda: got(tg, 20, "پرداختتون با موفقیت دریافت شد") and got(tg, 20, "سفارشتون تایید شد"), timeout=20)
+        assert wait_until(lambda: got(tg, 20, "پرداختتون دریافت شد") and got(tg, 20, "سفارشتون تأیید شد"), timeout=20)
         assert not bale.sent_to(99), "تاییدیه به چتِ سمتِ بله نباید بره"
         assert "charge-1" in bale.inquired_transactions, "قبل از تایید، تراکنش از خودِ بله استعلام شده"
     finally:
@@ -245,11 +245,11 @@ def test_bale_pay_stays_paid_for_manual_confirm_when_auto_confirm_is_off(tmp_pat
         code = orders.get(oid).gateway_ref
         bale.push_successful_payment(99, f"order:{oid}:{code}", 500_000, "charge-2")
         wait_status(orders, oid, STATUS_PAID)
-        assert wait_until(lambda: got(tg, 20, "پرداختتون با موفقیت دریافت شد"), timeout=20)
+        assert wait_until(lambda: got(tg, 20, "پرداختتون دریافت شد"), timeout=20)
         # سیگنالِ مثبتِ «پردازشِ این رویداد تمام شد»: استعلامِ تراکنش در سرور ثبت شده
         assert wait_until(lambda: "charge-2" in bale.inquired_transactions, timeout=20)
         assert orders.get(oid).status == STATUS_PAID and products.get(pid).stock_quantity == 3
-        assert not got(tg, 20, "سفارشتون تایید شد")
+        assert not got(tg, 20, "سفارشتون تأیید شد")
     finally:
         manager.stop(timeout=10)
 

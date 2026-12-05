@@ -1,15 +1,15 @@
 """صفحه‌ی انتخاب مدل در آنبوردینگ + اجزای مشترک «کاتالوگ مدلِ محلی».
 
-هیچ خبری از API نیست: کاربر سخت‌افزار خودش را می‌بیند، جدول مدل‌ها بر اساسِ
+هیچ خبری از API نیست: کاربر سخت‌افزار خودش رو می‌بیند، جدول مدل‌ها بر اساسِ
 سخت‌افزار رتبه‌بندی شده، دانلود با یک کلیک (با نوارِ پیشرفت، توقف، ادامه و
 حذف)، واردکردن فایل GGUFِ آماده و برگشت به فهرست. همین اجزا (کارتِ سخت‌افزار
 و `ModelHub`) در صفحه‌ی «هوش مصنوعی» (`ai_setup.py`) هم دوباره استفاده می‌شن؛
-آن صفحه علاوه بر این‌ها بخشِ «پیشرفته» و دکمه‌ی «آزمایشِ مدل» را هم دارد.
+آن صفحه علاوه بر این‌ها بخشِ «پیشرفته» و دکمه‌ی «آزمایشِ مدل» رو هم دارد.
 
 نکته‌ی فنی: دانلود روی تردِ UI اجرا **نمی‌شه** (`page.run_thread`) و پیشرفت با
 تیکرِ مشترکِ پروژه (`common.start_ticker`) polled می‌شه. رکوردِ کارهایِ در حالِ
 انجام در `_JOBS` سراسری نگه داشته می‌شه تا با جابه‌جاییِ بین صفحه‌ها دانلود
-قطع نشه و صفحه‌ی جدید همان نوارِ پیشرفت را نشان بدهد.
+قطع نشه و صفحه‌ی جدید همان نوارِ پیشرفت رو نشان بدهد.
 """
 
 from __future__ import annotations
@@ -153,7 +153,7 @@ class ModelHub:
     """کاتالوگِ مدل + مدیریتِ دانلود/واردکردنِ فایل، به‌شکلِ یک کنترلِ قابل‌استفاده‌ی دوباره.
 
     هر بار `render()` کلِ فهرست از نو ساخته می‌شه؛ داده‌هایِ دانلودِ در حالِ اجرا
-    در `_JOBS` سراسری است، پس بازسازیِ صفحه (رفتن و برگشتن) دانلود را نمی‌کُشد.
+    در `_JOBS` سراسری است، پس بازسازیِ صفحه (رفتن و برگشتن) دانلود رو نمی‌کُشد.
     """
 
     def __init__(self, page: ft.Page, lang: str, settings, save_callback, on_change=None):
@@ -163,6 +163,8 @@ class ModelHub:
         self.save = save_callback or (lambda: None)
         self.on_change = on_change  # مثلاً برایِ فعال‌کردنِ دکمه‌ی «بعدی» در آنبوردینگ
         self.control = ft.Column(key="model_hub", spacing=12, horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
+        # A7: در حالتِ فروشگاه (و هر حالتی غیر از «مشاوره») لایسنسِ تجاریِ مدل مهم است
+        self.for_sale = getattr(settings, "business_mode", "store") != "consultant"
         self._prog: dict = {}  # entry_id -> (bar, text, job)
         self._errors: dict = {}  # entry_id -> پیامِ خطایِ آخرین دانلود
         self._armed: dict = {}  # entry_id -> True (تأییدِ دو مرحله‌ایِ حذف)
@@ -350,7 +352,7 @@ class ModelHub:
                 show(dialog)
                 return
             except Exception:  # noqa: BLE001
-                pass
+                logger.debug("خطایِ نادیده‌گرفته‌شده در open_helper", exc_info=True)
         overlay = getattr(self.page, "overlay", None)
         if isinstance(overlay, list):
             overlay.append(dialog)
@@ -363,7 +365,7 @@ class ModelHub:
                 pop()
                 return
             except Exception:  # noqa: BLE001
-                pass
+                logger.debug("خطایِ نادیده‌گرفته‌شده در _close_helper", exc_info=True)
         dialog.open = False
         self.page.update()
 
@@ -441,7 +443,7 @@ class ModelHub:
         hw = self.hw()
         free = self.path_free_gb()
         ranked = model_catalog.ordered_for(hw, path_free_gb=free)  # از کوچک به بزرگ (۱٫۲٫۱)
-        rec = model_catalog.recommend(hw, path_free_gb=free)
+        rec = model_catalog.recommend(hw, path_free_gb=free, for_sale=self.for_sale)
         imported = (settings.model_file_path or "").strip()
 
         controls: list[ft.Control] = [self._status_line(hw, free)]
@@ -450,6 +452,7 @@ class ModelHub:
         else:
             cards = []
             for entry, state in ranked:
+                state = model_catalog.shop_state(entry, state, self.for_sale)  # بدونِ لایسنسِ تجاریِ روشن، «پیشنهادِ ما» نمی‌شود
                 cards.append(self._model_card(entry, state, hw, free, is_rec=rec is not None and rec.id == entry.id))
             controls.append(ft.Text(t("ai_setup.local.models_section_title", lang), size=15, weight=ft.FontWeight.W_600))
             controls.extend(cards)
@@ -489,6 +492,8 @@ class ModelHub:
         if entry.size_bytes >= 4 * (1024 ** 3):  # مدلِ بزرگ: روی کارتِ گرافیک خیلی سریع‌تر است
             rows.append(row("gpu", _spec("gpu_val", lang, vram=f"{model_catalog.vram_hint_gb(entry):g}")))
         rows.append(row("license", entry.license))
+        if self.for_sale and entry.commercial_ok is not True:  # A7: لایسنسِ تجاریِ نامعلوم یا غیرتجاری
+            rows.append(ft.Text(t("ai.local.sale_check", lang), key=f"sale_check_{entry.id}", size=12, color=theme.DANGER, weight=ft.FontWeight.W_600))
         return ft.Column(key=f"specs_{entry.id}", spacing=3, controls=rows)
 
     def _model_card(self, entry, state: str, hw, free, is_rec: bool) -> ft.Control:  # noqa: C901
@@ -721,9 +726,9 @@ class ModelHub:
     # ------------------------------------------------------------ تیکر
 
     def tick(self) -> None:
-        """پیشرفتِ دانلودها را از رکوردِ تردِ دانلود می‌خواند (بدونِ لمسِ شبکه در UI).
+        """پیشرفتِ دانلودها رو از رکوردِ تردِ دانلود می‌خونه (بدونِ لمسِ شبکه در UI).
 
-        پایانِ کار (موفق/لغو/خطا) را خودِ تردِ دانلود با `_finish` هندل می‌کند؛
+        پایانِ کار (موفق/لغو/خطا) رو خودِ تردِ دانلود با `_finish` هندل می‌کنه؛
         این‌جا فقط متن/نوارِ پیشرفت تازه می‌شه."""
         lang = self.lang
         for _entry_id, (bar, text, job) in list(self._prog.items()):
@@ -744,7 +749,7 @@ class ModelHub:
         try:
             self.page.update()
         except Exception:  # noqa: BLE001 — صفحه‌ی بسته‌شده؛ رسمِ بعدی جبران می‌کنه
-            pass
+            logger.debug("خطایِ نادیده‌گرفته‌شده در _notify", exc_info=True)
 
 
 def build(

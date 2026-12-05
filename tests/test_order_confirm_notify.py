@@ -60,12 +60,12 @@ def test_confirm_sends_confirmation_to_telegram_customer(tmp_path, tg, bale):
 
         assert orders.get(oid).status == "confirmed"
         assert products.get(pid).stock_quantity == 3
-        assert wait_until(lambda: any("سفارشتون تایید شد" in m for m in tg.sent_to(10)))
-        text = [m for m in tg.sent_to(10) if "سفارشتون تایید شد" in m][-1]
+        assert wait_until(lambda: any("سفارشتون تأیید شد" in m for m in tg.sent_to(10)))
+        text = [m for m in tg.sent_to(10) if "سفارشتون تأیید شد" in m][-1]
         assert "گوشی" in text, "فاکتور باید اقلام رو داشته باشه"
         # توی تاریخچه هم ثبت شده تا صاحب فروشگاه توی تب «گفتگوها» ببینه
         history = manager.store.get_messages("telegram", "10")
-        assert any(m.role == "assistant" and "سفارشتون تایید شد" in m.content for m in history)
+        assert any(m.role == "assistant" and "سفارشتون تأیید شد" in m.content for m in history)
         assert "تاییدیه + فاکتور برای مشتری فرستاده شد" in collect_text(control)
     finally:
         manager.stop(timeout=10)
@@ -83,7 +83,7 @@ def test_bale_pay_order_of_telegram_customer_confirmation_goes_to_telegram(tmp_p
         assert wait_until(lambda: status(manager, "telegram").connected)
         control = orders_screen.build(FakePage(), "fa", orders, manager)
         fire(find(control, f"confirm_{oid}"), "on_click")
-        assert wait_until(lambda: any("سفارشتون تایید شد" in m for m in tg.sent_to(20)))
+        assert wait_until(lambda: any("سفارشتون تأیید شد" in m for m in tg.sent_to(20)))
         assert orders.get(oid).status == "confirmed"
     finally:
         manager.stop(timeout=10)

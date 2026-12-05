@@ -253,13 +253,13 @@ def test_repeated_unpaid_orders_are_throttled_per_customer(tmp_path):
     for _ in range(MAX_EXPIRED_UNPAID_PER_DAY):
         oid = h.orders.create("telegram", "evil", [(pid, 1)])
         h.orders.expire_stale(now=h.orders.get(oid).expires_ts + 5)
-    assert "سفارش‌های اخیرِ تو زیاد بوده" in checkout("evil")
+    assert "سفارش‌هایِ اخیرتون زیاد بوده" in checkout("evil")
     assert "نام" in checkout("honest"), "مشتریِ دیگه اصلاً تحت تاثیر نیست"
 
     # سقفِ «تعداد سفارش در ساعت» (حتی اگه هر بار لغو بشه)
     for _ in range(MAX_ORDERS_PER_HOUR):
         h.orders.cancel(h.orders.create("telegram", "spam", [(pid, 1)]))
-    assert "سفارش‌های اخیرِ تو زیاد بوده" in checkout("spam")
+    assert "سفارش‌هایِ اخیرتون زیاد بوده" in checkout("spam")
 
 
 def test_paid_orders_never_count_toward_the_hoarding_limit(tmp_path):

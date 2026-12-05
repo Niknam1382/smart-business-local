@@ -86,6 +86,7 @@ from app.core.adapter_common import (
     run_until_stop,
     wait_or_stop,
 )
+from app.core import image_guard
 from app.core.bot_pipeline import ConversationPipeline, IncomingMessage
 from app.core.proxy_pool import ProxyPool, mask_credentials, probe_proxy
 from app.core.redact import redact
@@ -387,7 +388,7 @@ class TelegramAdapter:
             try:
                 await self._bot.session.close()
             except Exception:  # noqa: BLE001
-                pass
+                logger.warning("خطایِ نادیده‌گرفته‌شده در _close_bot", exc_info=True)
 
     # ------------------------------------------------------------------
     async def run(self) -> None:
@@ -576,7 +577,17 @@ class TelegramAdapter:
             except OSError:
                 pass
             return ""
-        return str(target) if target.is_file() and target.stat().st_size > 0 else ""
+        if not (target.is_file() and target.stat().st_size > 0):
+            return ""
+        valid, why = image_guard.check_receipt_file(target, ext)  # D5: محتوا باید با پسوند بخواند و تصویر غول‌آسا نباشد
+        if not valid:
+            logger.warning("پیوستِ مشتری رد شد (%s)", why)
+            try:
+                target.unlink(missing_ok=True)
+            except OSError:
+                logger.debug("حذفِ پیوستِ ردشده ممکن نشد", exc_info=True)
+            return ""
+        return str(target)
 
     async def send_strict(self, chat_id: str, text: str, *, photo: str = "", button=None) -> str:
         """N7: ارسالِ *سخت‌گیر* برای پیامِ همگانی — برخلافِ ``send_ui``، هیچ fallbackی (عکس→متن، دکمه→بی‌دکمه) و تلاشِ دوباره‌ای نداره

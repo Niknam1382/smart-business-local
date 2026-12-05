@@ -1,13 +1,13 @@
 """کارتِ «شتابِ گرافیکی» (قلم ۲ از باگ‌هایِ گزارش‌شدهٔ مالک).
 
-یک نصبِ واحد، دو سرنوشت: رویِ ماشینِ بدونِ کارتِ NVIDIA همان CPU می‌ماند و هیچ چیزی دانلود
-نمی‌شود؛ رویِ ماشینِ دارایِ کارت، برنامه خودش «بستهٔ شتاب» را از انتشارِ رسمیِ llama.cpp دانلود،
-با SHA-256 راستی‌آزمایی، جای‌گذاری و فعال می‌کند — و اگر خودِ بیلد بعد ازِ نصب هم GPU را نشناخت،
-همان‌جا rollback می‌شود تا موتورِ خراب انتخاب‌شده نماند.
+یک نصبِ واحد، دو سرنوشت: رویِ ماشینِ بدونِ کارتِ NVIDIA همان CPU می‌مونه و هیچ چیزی دانلود
+نمی‌شه؛ رویِ ماشینِ دارایِ کارت، برنامه خودش «بستهٔ شتاب» رو از انتشارِ رسمیِ llama.cpp دانلود،
+با SHA-256 راستی‌آزمایی، جای‌گذاری و فعال می‌کنه — و اگر خودِ بیلد بعد ازِ نصب هم GPU رو نشناخت،
+همان‌جا rollback می‌شه تا موتورِ خراب انتخاب‌شده نماند.
 
-کلِ منطق در ``app/core/gpu_pack.py`` است؛ این صفحه هیچ عددی را محاسبه نمی‌کند و هیچ ادعایی
-نمی‌سازد: وضعیت، اندازه‌ها و نتیجهٔ کار را از همان ماژول می‌خواند. ``pack`` فقط برایِ تست
-تزریق می‌شود (جایگزینِ ماژول با همان API).
+کلِ منطق در ``app/core/gpu_pack.py`` است؛ این صفحه هیچ عددی رو محاسبه نمی‌کنه و هیچ ادعایی
+نمی‌سازد: وضعیت، اندازه‌ها و نتیجهٔ کار رو از همان ماژول می‌خونه. ``pack`` فقط برایِ تست
+تزریق می‌شه (جایگزینِ ماژول با همان API).
 """
 
 from __future__ import annotations
@@ -20,12 +20,15 @@ from app import theme
 from app.core import gpu_pack
 from app.screens import common
 
+logger = logging.getLogger(__name__)
+
+
 _S = {
     "title": ("شتابِ گرافیکی (اختیاری)", "GPU acceleration (optional)"),
     "intro": (
-        "برنامه یک نسخه دارد. اگر کارتِ NVIDIA داشته باشی، بستهٔ شتاب را خودش دانلود و فعال می‌کند "
-        "تا پاسخ سریع‌تر و با فشارِ کمترِ CPU بیاید؛ اگر نداشته باشی، همان CPU می‌ماند و چیزی "
-        "دانلود نمی‌شود.",
+        "برنامه یک نسخه دارد. اگر کارتِ NVIDIA داشته باشی، بستهٔ شتاب رو خودش دانلود و فعال می‌کنه "
+        "تا پاسخ سریع‌تر و با فشارِ کمترِ CPU بیاید؛ اگر نداشته باشی، همان CPU می‌مونه و چیزی "
+        "دانلود نمی‌شه.",
         "One build. With an NVIDIA card the app downloads and activates an acceleration pack so answers "
         "come faster with less CPU load; without one it stays on CPU and downloads nothing.",
     ),
@@ -41,24 +44,27 @@ _S = {
     "gpu_yes": ("کارت: {model}{vram}", "Card: {model}{vram}"),
     "sizes": ("حجمِ دانلود: {total} مگابایت — {parts}", "Download size: {total} MB — {parts}"),
     "absent": ("بستهٔ شتاب نصب نشده؛ پاسخ‌ها روی CPU ساخته می‌شوند.", "No acceleration pack; answers are built on CPU."),
-    "partial": ("نصبِ نصفه: {files} فایل آماده است. «ادامهٔ نصب» از همان‌جا ادامه می‌دهد.",
+    "partial": ("نصبِ نصفه: {files} فایل آماده است. «ادامهٔ نصب» از همان‌جا ادامه می‌ده.",
                 "Partial install: {files} file(s) ready. “Resume install” continues from where it stopped."),
     "active": ("✅ فعال است: پاسخ‌ها روی {gpu} محاسبه می‌شوند.", "✅ Active: answers are computed on {gpu}."),
-    "cpu_fallback": ("⚠️ بسته نصب است ولی خودِ موتور گرافیک را نشناخت؛ برنامه به CPU برگشت.",
+    "cpu_fallback": ("⚠️ بسته نصب است ولی خودِ موتور گرافیک رو نشناخت؛ برنامه به CPU برگشت.",
                      "⚠️ The pack is installed but the engine rejected a GPU; the app fell back to CPU."),
-    "restart": ("بسته فعال شد؛ برایِ دیدنِ اثرش برنامه را یک‌بار ببند و دوباره باز کن.",
+    "restart": ("بسته فعال شد؛ برایِ دیدنِ اثرش برنامه رو یک‌بار ببند و دوباره باز کن.",
                 "The pack is active — close and reopen the app once for it to take effect."),
-    "busy": ("در حالِ دانلود/بررسی… اگر خواهی «لغو» را بزن.", "Downloading/checking… press “Cancel” to stop."),
-    "cancelled": ("لغو شد؛ هرچه دانلود شده پاک نمی‌شود و بعداً ادامه می‌دهد.",
-                  "Cancelled — what was downloaded is kept and will resume later."),
+    "busy": ("در حالِ دانلود… اگر خواستی «لغو» رو بزن.", "Downloading… press “Cancel” if you want to stop."),
+    "cancelling": ("در حالِ لغو…", "Cancelling…"),
+    "checking": ("دانلود تمام شد و فایل‌ها در حالِ بررسی‌اند. این مرحله رو نمی‌شه نیمه‌کاره رها کرد؛ چند لحظه صبر کن.",
+                 "The download is done and the files are being checked. This step can't be stopped halfway; wait a moment."),
+    "cancelled": ("لغو شد؛ ادامه‌اش بعداً ممکن است. فایل‌هایِ دانلودشده پاک نشده‌اند.",
+                  "Cancelled. You can continue later; the downloaded files were kept."),
     "removed": ("بسته برداشته شد؛ محاسبه دوباره روی CPU است.", "Pack removed; computing is back on CPU."),
     "saved": ("ذخیره شد.", "Saved."),
     "failed": ("⚠️ {detail}", "⚠️ {detail}"),
     "offer_title": ("کارتِ گرافیکِ NVIDIA پیدا شد", "An NVIDIA graphics card was found"),
     "offer_body": (
-        "کارتِ «{gpu}» روی این سیستم هست. برایِ پاسخ‌هایِ سریع‌تر و فشارِ کمترِ پردازنده می‌توانیم «بسته‌یِ شتاب» را "
+        "کارتِ «{gpu}» روی این سیستم هست. برایِ پاسخ‌هایِ سریع‌تر و فشارِ کمترِ پردازنده می‌تونیم «بسته‌یِ شتاب» رو "
         "دانلود و فعال کنیم (حدود {mb} مگابایت، از منبعِ رسمی، با بررسیِ سالم‌بودنِ فایل). بدونِ اجازه‌یِ تو چیزی دانلود "
-        "نمی‌شود؛ اگر الان نخواهی، همان پردازنده کار می‌کند و هر وقت خواستی از «تجربه‌یِ ربات» می‌توانی نصبش کنی.",
+        "نمی‌شه؛ اگر الان نخواهی، همان پردازنده کار می‌کنه و هر وقت خواستی از «تجربه‌یِ ربات» می‌تونی نصبش کنی.",
         "Your “{gpu}” card is available. For faster answers and less CPU load we can download and enable the acceleration "
         "pack (about {mb} MB, from the official llama.cpp release, verified). Nothing downloads without your permission; "
         "if you say no, the CPU keeps working and you can install it later from the bot experience page.",
@@ -121,7 +127,14 @@ def build(page: ft.Page, lang: str, settings, save_callback, pack=None) -> ft.Co
     sizes_line = ft.Text("", key="gpu_sizes", size=12, color=secondary)
     note = ft.Text("", key="gpu_note", size=12.5, visible=False, selectable=True)
     bar = ft.ProgressRing(key="gpu_progress", width=22, height=22, visible=False, stroke_width=3)
-    ui = {"busy": False, "cancel": False}
+    ui = {"busy": False, "cancel": False, "cancelling": False}
+
+    def lock(busy: bool) -> None:
+        """در حینِ کار همه‌ی دکمه‌ها جز «لغو» قفل می‌شوند؛ پایانِ واقعیِ کار آن‌ها رو باز می‌کنه."""
+        for control in (install_btn, uninstall_btn, check_btn, cuda_dd, enabled):
+            control.disabled = busy
+        cancel_btn.visible = busy
+        cancel_btn.disabled = False
 
     def show(text: str, ok: bool = True) -> None:
         note.value, note.color, note.visible = text, (theme.SUCCESS if ok else theme.WARNING), bool(text)
@@ -134,14 +147,17 @@ def build(page: ft.Page, lang: str, settings, save_callback, pack=None) -> ft.Co
     def on_install(_e=None) -> None:
         if ui["busy"]:
             return
-        ui["busy"], ui["cancel"] = True, False
+        ui["busy"], ui["cancel"], ui["cancelling"] = True, False, False
         settings.gpu_pack_cuda = cuda_dd.value or settings.gpu_pack_cuda
         save_callback()
         bar.visible, bar.value, note.visible = True, 0.0, False
+        lock(True)
         show(S("busy", lang), True)
+        page.update()
 
         def finish(result, error) -> None:
-            ui["busy"] = False
+            ui["busy"], ui["cancelling"] = False, False
+            lock(False)
             bar.visible = False
             if error is not None:  # «نشود» صریح: علت را می‌گوییم، چیزی نیمه‌کاره نمی‌ماند
                 show(error, False)
@@ -160,7 +176,7 @@ def build(page: ft.Page, lang: str, settings, save_callback, pack=None) -> ft.Co
             result, error = None, None
             try:
                 result = g.install(settings=settings, cuda=cuda_dd.value or "",
-                                   progress_cb=lambda done, total, phase="download": _tick(done, total),
+                                   progress_cb=lambda done, total, phase="download": _tick(done, total, phase),
                                    cancel_cb=lambda: ui["cancel"])
             except g.GpuPackError as exc:
                 error = str(exc)
@@ -171,17 +187,24 @@ def build(page: ft.Page, lang: str, settings, save_callback, pack=None) -> ft.Co
 
         page.run_thread(worker)
 
-    def _tick(done: int, total: int) -> None:
+    def _tick(done: int, total: int, phase: str = "download") -> None:
         def paint() -> None:
             bar.value = (done / total) if total else 0.0
             bar.visible = True
+            if phase in ("extract", "verify") and not ui["cancelling"]:
+                cancel_btn.disabled = True  # از اینجا به بعد لغو معنا ندارد
+                show(S("checking", lang), True)
             page.update()
 
         common.run_on_ui(page, paint)
 
     def on_cancel(_e=None) -> None:
-        ui["cancel"] = True
-        show(S("busy", lang), True)
+        if not ui["busy"] or ui["cancelling"]:
+            return
+        ui["cancel"], ui["cancelling"] = True, True
+        cancel_btn.disabled = True  # فوراً قفل؛ پایانِ واقعی (finish) وضعیتِ «لغو شد» را نشان می‌دهد
+        show(S("cancelling", lang), True)
+        page.update()
 
     def on_uninstall(_e=None) -> None:
         if ui["busy"]:
@@ -204,7 +227,7 @@ def build(page: ft.Page, lang: str, settings, save_callback, pack=None) -> ft.Co
     )
     enabled = ft.Switch(key="gpu_enabled", label=S("enabled", lang), value=bool(settings.gpu_pack_enabled), on_change=on_switch)
     install_btn = ft.FilledButton(key="gpu_install", content=S("install", lang), icon=ft.Icons.DOWNLOAD_ROUNDED, on_click=on_install)
-    cancel_btn = ft.TextButton(key="gpu_cancel", content=S("cancel", lang), on_click=on_cancel)
+    cancel_btn = ft.TextButton(key="gpu_cancel", content=S("cancel", lang), on_click=on_cancel, visible=False)
     uninstall_btn = ft.TextButton(key="gpu_uninstall", content=S("uninstall", lang), icon=ft.Icons.DELETE_OUTLINE_ROUNDED, on_click=on_uninstall)
     check_btn = ft.OutlinedButton(key="gpu_check", content=S("check", lang), icon=ft.Icons.REFRESH_ROUNDED, on_click=lambda _e: refresh())
 
@@ -214,6 +237,7 @@ def build(page: ft.Page, lang: str, settings, save_callback, pack=None) -> ft.Co
     try:
         labels["sizes_data"] = list(g.describe_sizes(settings.gpu_pack_cuda or ""))
     except Exception:  # noqa: BLE001 — نبودِ فهرست نباید صفحه را ببندد
+        logger.debug("خطایِ نادیده‌گرفته‌شده در build", exc_info=True)
         labels["sizes_data"] = []
 
     refresh()

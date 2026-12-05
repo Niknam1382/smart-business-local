@@ -46,20 +46,52 @@ def test_png_sizes_and_rounded_transparent_corners(built, size):
     assert image.getpixel((size // 2, size // 8))[3] == 255  # بدنه کاملاً مات
 
 
-def test_icon_is_an_indigo_to_pomegranate_gradient_with_white_rising_bars_and_a_gold_sparkle(built, maker):
-    """طرحِ ۱.۱.۰: سه ستونِ سفیدِ رو‌به‌رشد با جرقه‌ی چهارپرِ طلایی روی گرادیانِ شبِ نیلی→اناری."""
+def _close(pixel, target, tol=6):
+    return all(abs(p - q) <= tol for p, q in zip(pixel[:3], target))
+
+
+def test_icon_is_a_flat_indigo_tile_with_a_white_chat_bubble_bag_and_an_amber_dot(built, maker):
+    """۱٫۲٫۳: لوگویِ تازه — «کیسه‌یِ خرید با دمِ حبابِ گفتگو»، ایندیگویِ تختِ برند (بدونِ گرادیان) و نقطه‌یِ نارنجی."""
     out, _ = built
     image = Image.open(out / "app-icon-512.png").convert("RGB")
-    top_left, bottom_right = image.getpixel((70, 70)), image.getpixel((440, 440))
-    assert top_left[2] > top_left[0] and top_left[2] > top_left[1], top_left  # بالا-چپ نیلی
-    assert bottom_right[0] > bottom_right[2] > bottom_right[1], bottom_right  # پایین-راست اناری
-    colors = {image.getpixel((x, y)) for x in range(0, 512, 4) for y in range(0, 512, 4)}
-    assert any(r > 240 and g > 240 and b > 240 for r, g, b in colors)  # ستون‌های سفید
-    assert any(180 <= r <= 215 and 120 <= g <= 165 and b <= 90 for r, g, b in colors)  # جرقه‌ی طلایی («هوشمند»)
-    # هندسه‌ی گلیف: سه ستون (مستطیل) + جرقه؛ هیچ‌کدام بیرونِ بوم نمی‌روند
+    assert _close(image.getpixel((70, 70)), maker.PRIMARY) and _close(image.getpixel((440, 70)), maker.PRIMARY)
+    assert _close(image.getpixel((70, 440)), maker.PRIMARY)  # گوشه‌هایِ دور از گلیف: همان ایندیگو، یعنی گرادیان نیست
+    colors = {image.getpixel((x, y)) for x in range(0, 512, 2) for y in range(0, 512, 2)}
+    assert any(r > 245 and g > 245 and b > 245 for r, g, b in colors)  # بدنه‌یِ سفید
+    assert any(_close(c, maker.ACCENT, 8) for c in colors)  # نقطه‌یِ نارنجیِ وسط
     left, top, right, bottom = maker.glyph_bounds()
     assert 0 < left < right < maker.SIZE and 0 < top < bottom < maker.SIZE
-    assert len(maker.RECTS) == 3 and "polygon" in maker.svg_text() and "rect" in maker.svg_text()
+    cx, cy = maker.glyph_center()
+    assert abs(cx - maker.SIZE / 2) < 2 and abs(cy - maker.SIZE / 2) < 2  # گلیف دقیقاً وسطِ بوم
+    assert (bottom - top) / maker.SIZE < 0.8  # حاشیه‌یِ کافی، نه چسبیده به لبه
+
+
+def test_small_sizes_drop_the_dots_but_keep_the_silhouette(built, maker):
+    """در ۱۶/۳۲ پیکسل نقطه‌ها فقط لکه می‌شوند؛ حذف می‌شوند، ولی سیلوئتِ سفید می‌ماند."""
+    out, _ = built
+    for size in (16, 32):
+        image = Image.open(out / f"app-icon-{size}.png").convert("RGB")
+        colors = {image.getpixel((x, y)) for x in range(size) for y in range(size)}
+        assert not any(_close(c, maker.ACCENT, 25) for c in colors), size  # بدونِ نارنجی
+        white = sum(1 for x in range(size) for y in range(size) if min(image.getpixel((x, y))) > 235)
+        assert white >= size * size * 0.18, (size, white)  # سیلوئتِ سفید هنوز پُر است
+    big = Image.open(out / "app-icon-64.png").convert("RGB")
+    assert any(_close(big.getpixel((x, y)), maker.ACCENT, 25) for x in range(64) for y in range(64))  # از ۴۸ به بالا نقطه‌ها هستند
+
+
+def test_github_preview_and_readme_banner_are_built(tmp_path, maker):
+    created = maker.build(tmp_path / "icons", tmp_path / "brand")
+    names = {p.name: p for p in created}
+    assert Image.open(names["social-preview.png"]).size == (1280, 640)
+    assert Image.open(names["readme-banner.png"]).size == (1280, 320)
+
+
+def test_alternatives_are_built_for_the_owner_to_choose(tmp_path, maker):
+    pytest.importorskip("fontTools")  # فقط برایِ طرحِ «ک»
+    created = maker.build_alternatives(tmp_path)
+    assert {p.name for p in created} >= {"logo-B-letter-ka.svg", "logo-C-bag-spark-512.png", "logo-B-letter-ka-32.png"}
+    for p in created:
+        assert p.stat().st_size > 200
 
 
 def test_ico_has_all_windows_sizes_and_icns_opens(built, maker):
@@ -90,14 +122,15 @@ def test_svg_is_valid_xml_and_matches_the_png_geometry(built, maker):
     root = ET.fromstring((out / "app-icon.svg").read_text(encoding="utf-8"))
     assert root.tag.endswith("svg") and root.attrib["viewBox"] == "0 0 1024 1024"
     text = (out / "app-icon.svg").read_text(encoding="utf-8")
-    for token in (f'rx="{maker.CORNER}"', "linearGradient", f"scale({maker.GLYPH_SCALE})"):
-        assert token in text
+    assert f'rx="{maker.CORNER}"' in text and "<circle" in text and "<polygon" in text
+    assert "linearGradient" not in text  # بدونِ گرادیان
 
 
 def test_build_is_deterministic_for_geometry_and_svg(maker, tmp_path):
     a = maker.svg_text()
     assert a == maker.svg_text()
     assert maker.glyph_bounds()[0] < maker.glyph_center()[0] < maker.glyph_bounds()[2]
+    assert maker.svg_text("letter") != a and maker.svg_text(detail=False) != a
 
 
 def test_committed_icons_exist_and_have_the_right_sizes():

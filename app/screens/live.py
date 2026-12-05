@@ -50,6 +50,7 @@ class LiveRefresher:
 
                 common.run_on_ui(self._page, self._run_tick)  # تیکِ زنده روی حلقه‌ی رابط (۱٫۲٫۱)
             except Exception:  # noqa: BLE001 — session/صفحه دیگه وجود نداره
+                logger.debug("خطایِ نادیده‌گرفته‌شده در _loop", exc_info=True)
                 break
 
     def _run_tick(self) -> None:

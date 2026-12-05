@@ -33,7 +33,7 @@ def _model_dirs(settings, extra_dirs=()) -> list:
     try:
         dirs.append(Path(settings.get_model_storage_dir()))
     except Exception:  # noqa: BLE001
-        pass
+        logger.warning("خطایِ نادیده‌گرفته‌شده در _model_dirs", exc_info=True)
     for base in paths.known_data_dirs():
         dirs.append(base / "models")
     dirs.extend(Path(d) for d in extra_dirs)

@@ -29,7 +29,11 @@ from typing import Optional
 MAX_FILE_BYTES = 10 * 1024 * 1024  # سقفِ فایلِ ورودی
 MAX_UNCOMPRESSED_BYTES = 64 * 1024 * 1024  # محافظت از zip bomb
 MAX_ZIP_ENTRIES = 2000
+MAX_COLUMNS = 200  # اکسل تا ۱۶۳۸۴ ستون دارد؛ فهرستِ محصول به این‌قدر نیاز ندارد. آدرسِ سلولِ دست‌کاری‌شده نباید ردیفِ میلیونی بسازد
+CSV_FIELD_LIMIT = 100_000  # حدِ هر خانه در CSV (حدِ پیش‌فرضِ csv.field_size_limit = 131072 خطایِ خام می‌داد)
 MAX_ROWS = 5000
+READ_ROW_SLACK = 50  # واردکردنِ محصول: خواندنِ خام کمی بیشتر از MAX_ROWS می‌پذیرد؛ سقفِ سختِ محصول در parse_table است
+HARD_READ_ROWS = 100_000  # سقفِ پیش‌فرضِ خواندنِ خام (گزارش‌هایِ خودِ برنامه تا ۲۰۰۰۰ ردیف + سرتیتر)؛ فایلِ ۶ میلیون‌ردیفی حافظه را نمی‌بلعد
 MAX_NAME = 200
 MAX_CATEGORY = 40
 MAX_DESCRIPTION = 4000
@@ -276,7 +280,7 @@ def _check_size(data: bytes) -> None:
         raise ProductImportError(f"فایل بیشتر از {MAX_FILE_BYTES // (1024 * 1024)} مگابایته؛ کوچکش کن.")
 
 
-def _xlsx_rows(data: bytes) -> list:
+def _xlsx_rows(data: bytes, max_rows: int = HARD_READ_ROWS) -> list:
     _check_size(data)
     try:
         archive = zipfile.ZipFile(io.BytesIO(data))
@@ -301,6 +305,8 @@ def _xlsx_rows(data: bytes) -> list:
         for element in root.iter():
             if _local(element.tag) != "row":
                 continue
+            if len(rows) > max_rows:  # سرِ سطر + MAX_ROWS؛ بیشتر از این را نمی‌سازیم (پیش‌تر کلِ فایل در حافظه می‌آمد)
+                raise ProductImportError(f"بیش از {MAX_ROWS} سطر هست؛ فایل را تقسیم کن.")
             cells: dict = {}
             for cell in element:
                 if _local(cell.tag) != "c":
@@ -319,7 +325,10 @@ def _xlsx_rows(data: bytes) -> list:
                         value = shared[position] if 0 <= position < len(shared) else ""
                     else:
                         value = _number_text(value)
-                cells[_column_index(cell.get("r") or "")] = _CTRL.sub("", value).strip()
+                column = _column_index(cell.get("r") or "")
+                if column >= MAX_COLUMNS:
+                    raise ProductImportError(f"فایلِ اکسل بیش از {MAX_COLUMNS} ستون دارد؛ فقط ستون‌هایِ قالبِ خودِ برنامه را نگه دار.")
+                cells[column] = _CTRL.sub("", value).strip()
             width = max(cells) + 1 if cells else 0
             rows.append([cells.get(i, "") for i in range(width)])
     return rows
@@ -334,23 +343,35 @@ def _decode_csv(data: bytes) -> str:
     raise ProductImportError("رمزنگاریِ فایلِ CSV خوانا نیست؛ در اکسل «CSV UTF-8» را انتخاب کن.")
 
 
-def _csv_rows(data: bytes) -> list:
+def _csv_rows(data: bytes, max_rows: int = HARD_READ_ROWS) -> list:
     _check_size(data)
     text = _decode_csv(data)
     first_line = text.splitlines()[0] if text.splitlines() else ""
     delimiter = max((",", ";", "\t"), key=first_line.count)
-    return [list(row) for row in csv.reader(io.StringIO(text), delimiter=delimiter)]
+    rows: list = []
+    try:
+        for row in csv.reader(io.StringIO(text), delimiter=delimiter):
+            if len(rows) > max_rows:
+                raise ProductImportError(f"بیش از {max_rows} سطر هست؛ فایل را تقسیم کن.")
+            if len(row) > MAX_COLUMNS:
+                raise ProductImportError(f"فایل بیش از {MAX_COLUMNS} ستون دارد؛ فقط ستون‌هایِ قالبِ خودِ برنامه را نگه دار.")
+            if any(len(cell) > CSV_FIELD_LIMIT for cell in row):
+                raise ProductImportError("یکی از خانه‌هایِ فایل بیش از حد بلند است؛ فایل را بازبینی کن.")
+            rows.append(list(row))
+    except csv.Error as exc:  # مثلاً «field larger than field limit»
+        raise ProductImportError("فایلِ CSV خراب است یا خانه‌ای بیش از حد بلند دارد؛ در اکسل دوباره «CSV UTF-8» ذخیره کن.") from exc
+    return rows
 
 
-def read_rows(path: Path) -> list:
+def read_rows(path: Path, max_rows: int = HARD_READ_ROWS) -> list:
     """سطرهایِ خامِ فایل (لیستِ لیست)، بدونِ توجه به نوعِ فایل."""
     path = Path(path)
     data = path.read_bytes()
     suffix = path.suffix.lower()
     if suffix == ".xlsx":
-        return _xlsx_rows(data)
+        return _xlsx_rows(data, max_rows)
     if suffix in (".csv", ".txt"):
-        return _csv_rows(data)
+        return _csv_rows(data, max_rows)
     raise ProductImportError("فقط فایلِ .xlsx یا .csv پشتیبانی می‌شه؛ قالبِ خودِ برنامه را باز کن و پرش کن.")
 
 
@@ -441,7 +462,7 @@ def parse_table(rows: list) -> tuple:
 
 def import_file(store, path: Path) -> tuple:
     """کلِ مسیر: خواندن فایل → اعتبارسنجی → نوشتنِ سطرهایِ سالم. ``([ImportRow], [RowProblem])``."""
-    clean, problems = parse_table(read_rows(path))
+    clean, problems = parse_table(read_rows(path, MAX_ROWS + READ_ROW_SLACK))  # واردکردنِ محصول: سقفِ سخت‌تر از گزارش
     if clean:
         store.add_many([
             {"name": row.name, "price_irr": row.price_irr, "stock_quantity": row.stock_quantity,

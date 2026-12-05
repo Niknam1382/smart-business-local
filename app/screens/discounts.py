@@ -19,6 +19,7 @@ from app.core import discounts as dc
 from app.core import jalali
 from app.core.campaigns import CampaignError
 from app.screens import common
+from types import SimpleNamespace
 
 logger = logging.getLogger(__name__)
 _FA = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩٬,", "01234567890123456789  ")
@@ -57,7 +58,7 @@ _S = {
     "create": ("ساختنِ کد", "Create code"),
     "created": ("✅ کدِ «{code}» ساخته شد.", "✅ Code “{code}” created."),
     "bad_number": ("«{label}» باید عددِ درست باشه.", "“{label}” must be a valid number."),
-    "bad_date": ("تاریخ را شمسی بنویس؛ مثلِ ۱۴۰۵/۰۲/۱۵ یا ۱۴۰۵/۰۲/۱۵ ۱۸:۳۰ (روز و ماه باید واقعی باشن).", "Write a Jalali date like 1405/02/15 or 1405/02/15 18:30 (the day and month must exist)."),
+    "bad_date": ("تاریخ رو شمسی بنویس؛ مثلِ ۱۴۰۵/۰۲/۱۵ یا ۱۴۰۵/۰۲/۱۵ ۱۸:۳۰ (روز و ماه باید واقعی باشن).", "Write a Jalali date like 1405/02/15 or 1405/02/15 18:30 (the day and month must exist)."),
     "win_starts": ("⏳ شروع: {at} — {left}", "⏳ Starts: {at} — {left}"),
     "win_ends": ("⏳ پایان: {at} — {left}", "⏳ Ends: {at} — {left}"),
     "win_expired": ("⛔ منقضی شد ({at})", "⛔ Expired ({at})"),
@@ -178,38 +179,59 @@ def window_line(code: dc.DiscountCode, lang: str, now: float) -> tuple:
     return "", 0, ""
 
 
-def build(page: ft.Page, lang: str, manager, product_store) -> ft.Control:
+def _build_part1(ctx):
+    lang = ctx.lang
+    manager = ctx.manager
+    page = ctx.page
+    product_store = ctx.product_store
     secondary = theme.text_secondary(page)
-    store, camps, svc = manager.discounts, manager.campaigns, manager.broadcasts
+    ctx.secondary = secondary
+    ctx.store, ctx.camps, ctx.svc = manager.discounts, manager.campaigns, manager.broadcasts
     ui = {"armed": None, "products": set()}
+    ctx.ui = ui
 
     def dd(key: str, label: str, group: str, values: list, width: int = 190, value: str = None) -> ft.Dropdown:
         return ft.Dropdown(key=key, label=label, border_radius=10, width=width, value=value or values[0],
                            options=[ft.DropdownOption(key=v, text=S(f"{group}.{v}", lang)) for v in values])
+    ctx.dd = dd
 
     def tf(key: str, label: str, width: int = 220, **kw) -> ft.TextField:
         return ft.TextField(key=key, label=label, border_radius=10, width=width, **kw)
+    ctx.tf = tf
 
     # ------------------------------------------------------------ فرمِ کدِ جدید ----
     notice = ft.Text("", key="dc_notice", size=12.5, visible=False, selectable=True)
+    ctx.notice = notice
     preset_dd = ft.Dropdown(
         key="dc_preset", label=S("preset", lang), border_radius=10, width=320, value="none",
         options=[ft.DropdownOption(key="none", text=S("preset.none", lang)), *[ft.DropdownOption(key=pid, text=title) for pid, title, _c in dc.presets()]],
     )
-    code_tf, gen_btn = tf("dc_code", S("code", lang), 200, max_length=dc.CODE_MAX), None
+    ctx.preset_dd = preset_dd
+    ctx.code_tf, ctx.gen_btn = tf("dc_code", S("code", lang), 200, max_length=dc.CODE_MAX), None
     kind_dd = dd("dc_kind", S("kind", lang), "kind", [dc.KIND_PERCENT, dc.KIND_FIXED], 170)
+    ctx.kind_dd = kind_dd
     value_tf = tf("dc_value", S("value_pct", lang), 190)
+    ctx.value_tf = value_tf
     max_tf = tf("dc_max", S("max", lang), 230)
+    ctx.max_tf = max_tf
     min_tf = tf("dc_min", S("min", lang), 230)
+    ctx.min_tf = min_tf
     scope_dd = dd("dc_scope", S("scope", lang), "scope", list(dc.APPLIES), 200)
+    ctx.scope_dd = scope_dd
     cats_tf = tf("dc_cats", S("categories", lang), 360, visible=False)
+    ctx.cats_tf = cats_tf
     prods_col = ft.Column(key="dc_products", spacing=2, visible=False, height=160, scroll=ft.ScrollMode.AUTO)
-    total_tf, per_tf, prev_tf = tf("dc_total", S("total", lang), 230), tf("dc_per", S("per", lang), 230), tf("dc_prev", S("prev", lang), 190)
+    ctx.prods_col = prods_col
+    ctx.total_tf, ctx.per_tf, ctx.prev_tf = tf("dc_total", S("total", lang), 230), tf("dc_per", S("per", lang), 230), tf("dc_prev", S("prev", lang), 190)
     first_sw = ft.Switch(key="dc_first", label=S("first", lang), value=False)
-    start_tf, end_tf = tf("dc_start", S("start", lang), 250), tf("dc_end", S("end", lang), 250)
+    ctx.first_sw = first_sw
+    ctx.start_tf, ctx.end_tf = tf("dc_start", S("start", lang), 250), tf("dc_end", S("end", lang), 250)
     auto_sw = ft.Switch(key="dc_auto", label=S("auto", lang), value=False)
+    ctx.auto_sw = auto_sw
     stack_sw = ft.Switch(key="dc_stack", label=S("stack", lang), value=False)
+    ctx.stack_sw = stack_sw
     note_tf = tf("dc_note", S("note", lang), 360, max_length=200)
+    ctx.note_tf = note_tf
 
     def show(text: str, ok: bool = True) -> None:
         notice.value, notice.color, notice.visible = text, theme.SUCCESS if ok else theme.DANGER, bool(text)
@@ -219,11 +241,13 @@ def build(page: ft.Page, lang: str, manager, product_store) -> ft.Control:
         value_tf.label = S("value_pct" if pct else "value_fixed", lang)
         max_tf.visible = pct
         page.update()
+    ctx.refresh_kind = refresh_kind
 
     def refresh_scope(_e=None) -> None:
         cats_tf.visible = scope_dd.value == dc.APPLIES_CATEGORIES
         prods_col.visible = scope_dd.value == dc.APPLIES_PRODUCTS
         page.update()
+    ctx.refresh_scope = refresh_scope
 
     def fill_products() -> None:
         rows = []
@@ -232,6 +256,7 @@ def build(page: ft.Page, lang: str, manager, product_store) -> ft.Control:
                 (ui["products"].add if e.control.value else ui["products"].discard)(pid)
             rows.append(ft.Checkbox(key=f"dc_prod_{p.id}", label=p.name, value=p.id in ui["products"], on_change=on_toggle))
         prods_col.controls = rows or [ft.Text("—", size=12, color=secondary)]
+    ctx.fill_products = fill_products
 
     def apply_preset(_e=None) -> None:
         for pid, _title, tpl in dc.presets():
@@ -240,16 +265,18 @@ def build(page: ft.Page, lang: str, manager, product_store) -> ft.Control:
             kind_dd.value = tpl.kind
             value_tf.value = str(tpl.value if tpl.kind == dc.KIND_PERCENT else tpl.value // 10)
             min_tf.value = str(tpl.min_subtotal_irr // 10) if tpl.min_subtotal_irr else ""
-            total_tf.value = str(tpl.total_limit) if tpl.total_limit else ""
-            per_tf.value = str(tpl.per_customer_limit) if tpl.per_customer_limit else ""
+            ctx.total_tf.value = str(tpl.total_limit) if tpl.total_limit else ""
+            ctx.per_tf.value = str(tpl.per_customer_limit) if tpl.per_customer_limit else ""
             first_sw.value, auto_sw.value, stack_sw.value = tpl.first_order_only, tpl.auto_apply, tpl.stackable
-            start_tf.value = _fmt_time(tpl.starts_ts) if tpl.starts_ts else ""
-            end_tf.value = _fmt_time(tpl.ends_ts) if tpl.ends_ts else ""
+            ctx.start_tf.value = _fmt_time(tpl.starts_ts) if tpl.starts_ts else ""
+            ctx.end_tf.value = _fmt_time(tpl.ends_ts) if tpl.ends_ts else ""
             refresh_kind()
+    ctx.apply_preset = apply_preset
 
     def on_gen(_e=None) -> None:
-        code_tf.value = "".join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(8))
+        ctx.code_tf.value = "".join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(8))
         page.update()
+    ctx.on_gen = on_gen
 
     def on_create(_e=None) -> None:
         bad = lambda label: show(S("bad_number", lang, label=label), False) or page.update()  # noqa: E731
@@ -258,11 +285,11 @@ def build(page: ft.Page, lang: str, manager, product_store) -> ft.Control:
             return bad(value_tf.label)
         value = int(raw_value) if kind_dd.value == dc.KIND_PERCENT else int(raw_value) * 10
         max_irr, min_irr = parse_toman(max_tf.value), parse_toman(min_tf.value)
-        total, per, prev = parse_count(total_tf.value), parse_count(per_tf.value), parse_count(prev_tf.value)
-        for label, v in ((max_tf.label, max_irr), (min_tf.label, min_irr), (total_tf.label, total), (per_tf.label, per), (prev_tf.label, prev)):
+        total, per, prev = parse_count(ctx.total_tf.value), parse_count(ctx.per_tf.value), parse_count(ctx.prev_tf.value)
+        for label, v in ((max_tf.label, max_irr), (min_tf.label, min_irr), (ctx.total_tf.label, total), (ctx.per_tf.label, per), (ctx.prev_tf.label, prev)):
             if v is None:
                 return bad(label)
-        starts, ends = parse_when(start_tf.value), parse_when(end_tf.value)
+        starts, ends = parse_when(ctx.start_tf.value), parse_when(ctx.end_tf.value)
         if starts is None or ends is None:
             show(S("bad_date", lang), False)
             page.update()
@@ -273,49 +300,54 @@ def build(page: ft.Page, lang: str, manager, product_store) -> ft.Control:
         elif scope_dd.value == dc.APPLIES_CATEGORIES:
             targets = [c.strip() for c in (cats_tf.value or "").replace("،", ",").split(",") if c.strip()]
         code = dc.DiscountCode(
-            0, code_tf.value or "", kind_dd.value, value, max_discount_irr=max_irr if kind_dd.value == dc.KIND_PERCENT else 0,
+            0, ctx.code_tf.value or "", kind_dd.value, value, max_discount_irr=max_irr if kind_dd.value == dc.KIND_PERCENT else 0,
             min_subtotal_irr=min_irr, applies=scope_dd.value, targets=targets, first_order_only=bool(first_sw.value), min_prev_orders=prev,
             per_customer_limit=per, total_limit=total, starts_ts=starts, ends_ts=ends,
             platforms=[],  # خالی = همه‌ی پیام‌رسان‌ها
             stackable=bool(stack_sw.value), auto_apply=bool(auto_sw.value), note=note_tf.value or "",
         )
         try:
-            store.create(code)
+            ctx.store.create(code)
         except dc.DiscountConfigError as exc:
             show(str(exc), False)
             page.update()
             return
         show(S("created", lang, code=code.code), True)
-        code_tf.value = value_tf.value = max_tf.value = min_tf.value = total_tf.value = per_tf.value = prev_tf.value = note_tf.value = ""
-        start_tf.value = end_tf.value = ""
-        render_codes()
-        render_camp_codes()
+        ctx.code_tf.value = value_tf.value = max_tf.value = min_tf.value = ctx.total_tf.value = ctx.per_tf.value = ctx.prev_tf.value = note_tf.value = ""
+        ctx.start_tf.value = ctx.end_tf.value = ""
+        ctx.render_codes()
+        ctx.render_camp_codes()
         page.update()
+    ctx.on_create = on_create
 
     # ------------------------------------------------------------ فهرستِ کدها ----
     codes_col = ft.Column(key="dc_list", spacing=10)
+    ctx.codes_col = codes_col
 
     def act_toggle(cid: int, value: bool) -> None:
-        store.set_active(cid, value)
-        render_codes()
-        render_camp_codes()
+        ctx.store.set_active(cid, value)
+        ctx.render_codes()
+        ctx.render_camp_codes()
         page.update()
+    ctx.act_toggle = act_toggle
 
     def act_delete(cid: int) -> None:
         if ui["armed"] != ("code", cid):
             ui["armed"] = ("code", cid)
-            render_codes()
+            ctx.render_codes()
             page.update()
             return
         ui["armed"] = None
-        if not store.delete(cid):
-            store.set_active(cid, False)
+        if not ctx.store.delete(cid):
+            ctx.store.set_active(cid, False)
             show(S("delete_used", lang), True)
-        render_codes()
-        render_camp_codes()
+        ctx.render_codes()
+        ctx.render_camp_codes()
         page.update()
+    ctx.act_delete = act_delete
 
     timers: dict = {}  # key -> (Text, kind, target_ts, code|None)
+    ctx.timers = timers
 
     def window_controls(c) -> list:
         text, target, _kind = window_line(c, lang, time.time())
@@ -325,17 +357,40 @@ def build(page: ft.Page, lang: str, manager, product_store) -> ft.Control:
         if target:
             timers[f"dc_window_{c.id}"] = (ctl, "code", c)
         return [ctl]
+    ctx.window_controls = window_controls
+
+
+def _build_part2(ctx):
+    act_delete = ctx.act_delete
+    act_toggle = ctx.act_toggle
+    apply_preset = ctx.apply_preset
+    codes_col = ctx.codes_col
+    dd = ctx.dd
+    fill_products = ctx.fill_products
+    kind_dd = ctx.kind_dd
+    lang = ctx.lang
+    on_gen = ctx.on_gen
+    page = ctx.page
+    preset_dd = ctx.preset_dd
+    refresh_kind = ctx.refresh_kind
+    refresh_scope = ctx.refresh_scope
+    scope_dd = ctx.scope_dd
+    secondary = ctx.secondary
+    tf = ctx.tf
+    timers = ctx.timers
+    ui = ctx.ui
+    window_controls = ctx.window_controls
 
     def render_codes() -> None:
         for k in [k for k in timers if k.startswith("dc_window_")]:
             timers.pop(k, None)
-        rows = store.list()
+        rows = ctx.store.list()
         if not rows:
             codes_col.controls = [ft.Text(S("codes_empty", lang), size=12.5, color=secondary)]
             return
         items = []
         for c in rows:
-            st = store.stats(c.id)
+            st = ctx.store.stats(c.id)
             badges = [S("badge_auto", lang)] if c.auto_apply else []
             badges += [S("badge_stack", lang)] if c.stackable else []
             badges += [] if c.active else [S("badge_off", lang)]
@@ -355,31 +410,43 @@ def build(page: ft.Page, lang: str, manager, product_store) -> ft.Control:
                 ft.Text(S("sales", lang, n=st.uses, rev=_toman(st.revenue_irr), disc=_toman(st.discount_irr)), size=12, color=secondary),
             ]), padding=14))
         codes_col.controls = items
+    ctx.render_codes = render_codes
 
     # ------------------------------------------------------------ کمپین ----
     camp_notice = ft.Text("", key="cm_notice", size=12.5, visible=False, selectable=True)
+    ctx.camp_notice = camp_notice
     camp_name = tf("cm_name", S("camp_name", lang), 260, max_length=60)
+    ctx.camp_name = camp_name
     camp_text = ft.TextField(key="cm_text", label=S("camp_text", lang), border_radius=10, multiline=True, min_lines=3, max_lines=8, max_length=bc.MAX_TEXT)
+    ctx.camp_text = camp_text
     camp_code = ft.Dropdown(key="cm_code", label=S("camp_code", lang), border_radius=10, width=260, value="0", options=[])
+    ctx.camp_code = camp_code
     camp_when = tf("cm_when", S("camp_when", lang), 330)
+    ctx.camp_when = camp_when
     c_platform = ft.Dropdown(
         key="cm_platform", label=S("campaign_platform", lang), border_radius=10, width=200, value="",
         options=[ft.DropdownOption(key="", text=S("campaign_platform.all", lang)),
                  *[ft.DropdownOption(key=p, text=S(f"platform.{p}", lang)) for p in bc.PLATFORMS]],
     )
+    ctx.c_platform = c_platform
     c_purchase = dd("cm_purchase", S("purchase", lang), "purchase", list(bc.PURCHASES), 190)
+    ctx.c_purchase = c_purchase
     c_activity = dd("cm_activity", S("activity", lang), "activity", list(bc.ACTIVITIES), 230)
+    ctx.c_activity = c_activity
     camp_who = ft.Text("", key="cm_who", size=13.5, weight=ft.FontWeight.W_600)
+    ctx.camp_who = camp_who
     camp_col = ft.Column(key="cm_list", spacing=10)
+    ctx.camp_col = camp_col
 
     def camp_show(text: str, ok: bool = True) -> None:
         camp_notice.value, camp_notice.color, camp_notice.visible = text, theme.SUCCESS if ok else theme.DANGER, bool(text)
 
     def render_camp_codes() -> None:
-        active = store.list(only_active=True)
+        active = ctx.store.list(only_active=True)
         camp_code.options = [ft.DropdownOption(key="0", text=S("camp_code.none", lang)), *[ft.DropdownOption(key=str(c.id), text=c.code) for c in active]]
         if camp_code.value not in {o.key for o in camp_code.options}:
             camp_code.value = "0"
+    ctx.render_camp_codes = render_camp_codes
 
     def audience() -> bc.Audience:
         # "" = هر دو پیام‌رسان؛ همان موتورِ پخشِ پیام (bc.PLATFORMS) مخاطب را می‌شناسد.
@@ -388,7 +455,7 @@ def build(page: ft.Page, lang: str, manager, product_store) -> ft.Control:
 
     def refresh_who(_e=None) -> None:
         try:
-            s = svc.summary(audience())
+            s = ctx.svc.summary(audience())
         except bc.BroadcastError as exc:
             camp_who.value, camp_who.color = str(exc), theme.DANGER
         else:
@@ -403,7 +470,7 @@ def build(page: ft.Page, lang: str, manager, product_store) -> ft.Control:
             page.update()
             return
         try:
-            camps.create(camp_name.value or "", camp_text.value or "", audience(), code_id=int(camp_code.value or 0), start_ts=when)
+            ctx.camps.create(camp_name.value or "", camp_text.value or "", audience(), code_id=int(camp_code.value or 0), start_ts=when)
         except (CampaignError, ValueError) as exc:
             camp_show(str(exc), False)
             page.update()
@@ -413,22 +480,23 @@ def build(page: ft.Page, lang: str, manager, product_store) -> ft.Control:
         camp_name.value = camp_text.value = camp_when.value = ""
         render_camps()
         page.update()
+    ctx.on_camp_create = on_camp_create
 
     def on_camp_cancel(cid: int) -> None:
-        camps.cancel(cid)
+        ctx.camps.cancel(cid)
         render_camps()
         page.update()
 
     def render_camps() -> None:
         for k in [k for k in timers if k.startswith("cm_timer_")]:
             timers.pop(k, None)
-        rows = camps.list(20)
+        rows = ctx.camps.list(20)
         if not rows:
             camp_col.controls = [ft.Text(S("camp_empty", lang), size=12.5, color=secondary)]
             return
         items = []
         for c in rows:
-            st = camps.stats(c.id)
+            st = ctx.camps.stats(c.id)
             color = {"running": theme.PRIMARY, "done": theme.SUCCESS, "failed": theme.DANGER}.get(c.status, secondary)
             lines = [ft.Row(spacing=10, controls=[
                 ft.Text(c.name, size=15, weight=ft.FontWeight.W_700),
@@ -451,7 +519,7 @@ def build(page: ft.Page, lang: str, manager, product_store) -> ft.Control:
     preset_dd.on_select = apply_preset
     kind_dd.on_select = refresh_kind
     scope_dd.on_select = refresh_scope
-    gen_btn = ft.TextButton(key="dc_gen", content=S("gen", lang), icon=ft.Icons.AUTO_AWESOME_ROUNDED, on_click=on_gen)
+    ctx.gen_btn = ft.TextButton(key="dc_gen", content=S("gen", lang), icon=ft.Icons.AUTO_AWESOME_ROUNDED, on_click=on_gen)
     for control in (c_platform, c_purchase, c_activity):
         control.on_select = refresh_who
 
@@ -462,15 +530,48 @@ def build(page: ft.Page, lang: str, manager, product_store) -> ft.Control:
     refresh_who()
     render_camps()
 
+
+def _build_part3(ctx):
+    auto_sw = ctx.auto_sw
+    c_activity = ctx.c_activity
+    c_platform = ctx.c_platform
+    c_purchase = ctx.c_purchase
+    camp_code = ctx.camp_code
+    camp_col = ctx.camp_col
+    camp_name = ctx.camp_name
+    camp_notice = ctx.camp_notice
+    camp_text = ctx.camp_text
+    camp_when = ctx.camp_when
+    camp_who = ctx.camp_who
+    cats_tf = ctx.cats_tf
+    codes_col = ctx.codes_col
+    first_sw = ctx.first_sw
+    kind_dd = ctx.kind_dd
+    lang = ctx.lang
+    max_tf = ctx.max_tf
+    min_tf = ctx.min_tf
+    note_tf = ctx.note_tf
+    notice = ctx.notice
+    on_camp_create = ctx.on_camp_create
+    on_create = ctx.on_create
+    page = ctx.page
+    preset_dd = ctx.preset_dd
+    prods_col = ctx.prods_col
+    scope_dd = ctx.scope_dd
+    secondary = ctx.secondary
+    stack_sw = ctx.stack_sw
+    timers = ctx.timers
+    value_tf = ctx.value_tf
+
     new_card = common.card(page, ft.Column(spacing=12, controls=[
         ft.Text(S("new", lang), size=15, weight=ft.FontWeight.W_700),
         preset_dd,
-        ft.Row(spacing=10, wrap=True, controls=[code_tf, gen_btn]),
+        ft.Row(spacing=10, wrap=True, controls=[ctx.code_tf, ctx.gen_btn]),
         ft.Row(spacing=10, wrap=True, controls=[kind_dd, value_tf, max_tf, min_tf]),
         ft.Row(spacing=10, wrap=True, controls=[scope_dd, cats_tf]),
         prods_col,
-        ft.Row(spacing=10, wrap=True, controls=[total_tf, per_tf, prev_tf]),
-        ft.Row(spacing=10, wrap=True, controls=[start_tf, end_tf]),
+        ft.Row(spacing=10, wrap=True, controls=[ctx.total_tf, ctx.per_tf, ctx.prev_tf]),
+        ft.Row(spacing=10, wrap=True, controls=[ctx.start_tf, ctx.end_tf]),
         ft.Row(spacing=16, wrap=True, controls=[first_sw, auto_sw, stack_sw]),
         note_tf,
         ft.FilledButton(key="dc_create", content=S("create", lang), icon=ft.Icons.ADD_ROUNDED, on_click=on_create),
@@ -488,7 +589,7 @@ def build(page: ft.Page, lang: str, manager, product_store) -> ft.Control:
         camp_notice,
     ]))
     def tick() -> None:
-        """تایمرهای معکوسِ زنده (شروع/پایانِ کد، زمانِ ارسالِ کمپین) را تازه می‌کنه."""
+        """تایمرهای معکوسِ زنده (شروع/پایانِ کد، زمانِ ارسالِ کمپین) رو تازه می‌کنه."""
         now = time.time()
         for ctl, kind, obj in list(timers.values()):
             if kind == "code":
@@ -510,6 +611,15 @@ def build(page: ft.Page, lang: str, manager, product_store) -> ft.Control:
         ],
         key="discounts_page",
     )
+    ctx.root = root
     root.data = {"tick": tick}  # برای تست‌ها: بدونِ انتظارِ ترد
     common.start_ticker(page, root, tick, seconds=15)
+
+
+def build(page: ft.Page, lang: str, manager, product_store) -> ft.Control:
+    ctx = SimpleNamespace(lang=lang, manager=manager, page=page, product_store=product_store)
+    _build_part1(ctx)
+    _build_part2(ctx)
+    _build_part3(ctx)
+    root = ctx.root
     return root

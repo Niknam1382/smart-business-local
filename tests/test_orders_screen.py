@@ -318,7 +318,7 @@ def test_attention_section_lists_paid_orders_newest_first(tmp_path):
     control = orders_screen.build(FakePage(), "fa", store)
     box = find(control, "attention_box")
     assert box.visible is True
-    assert "منتظرِ بررسیِ شما" in collect_text(box) and "2 سفارش" in find(control, "attention_summary").value
+    assert "منتظرِ بررسیِ تو" in collect_text(box) and "2 سفارش" in find(control, "attention_summary").value
     rows = [c.key for c in find(control, "attention_rows").controls]
     assert rows[:2] == [f"attention_{new_paid}", f"attention_{old_paid}"], "تازه‌ترین اول"
     assert "attention_3" not in rows
@@ -476,7 +476,7 @@ def test_every_fulfillment_change_is_sent_to_the_customer(tmp_path):
     assert [t for _p, _c, t in mgr.sent] and store.get(oid).fulfillment == "delivered"
     texts = [t for _p, _c, t in mgr.sent]
     assert len(texts) == 3
-    assert "آماده‌سازی" in texts[0] and f"#{oid}" in texts[0]
+    assert "آماده می‌شه" in texts[0] and f"#{oid}" in texts[0]
     assert "ارسال شد" in texts[1] and "TG-9" in texts[1]
     assert "تحویل" in texts[2]
 

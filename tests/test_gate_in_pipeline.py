@@ -13,7 +13,7 @@ from app.core.customers import CustomerStore
 
 FAST = dict(debounce_wait=0.05, debounce_max_wait=0.2)
 CHANNEL = Channel("telegram", "@shop_channel", "کانال فروشگاه", "https://t.me/shop_channel")
-GATE_TEXT = "اول توی کانالِ زیر عضو شو"
+GATE_TEXT = "اول توی کانالِ زیر عضو بشید"
 
 
 def run(coro):
@@ -162,8 +162,8 @@ def test_stop_never_reaches_the_ai_and_start_resubscribes_with_one_confirmation(
     sent, engines, store = run(converse(env, [msg(1, "سلام"), msg(1, "/stop"), msg(1, "/stop"), msg(1, "/start"), msg(1, "/start")]))
     to_ai = "\n".join(c[2] for c in ai_calls(engines))  # پیام‌های پشت‌سرهم عمداً ادغام می‌شن
     assert "/stop" not in to_ai and to_ai.count("/start") == 2 and "سلام" in to_ai  # /stop هرگز به AI نمی‌رسد؛ /start عادی ادامه می‌دهد
-    assert sum("دیگه پیامِ همگانی برات نمی‌فرستیم" in s for s in sent) == 2  # هر /stop تأیید می‌گیرد
-    assert sum("دوباره پیام‌های همگانی برات فعال شد" in s for s in sent) == 1  # فقط یک بار (اولین /start بعد از /stop)
+    assert sum("دیگه پیامِ همگانی براتون نمی‌فرستیم" in s for s in sent) == 2  # هر /stop تأیید می‌گیرد
+    assert sum("دوباره پیام‌های همگانی براتون فعال شد" in s for s in sent) == 1  # فقط یک بار (اولین /start بعد از /stop)
     assert not CustomerStore(store).get("telegram", "1").opted_out
 
 
@@ -171,7 +171,7 @@ def test_stop_works_even_when_the_flood_limit_is_exhausted(env):
     settings, store, _ = env
     sent, engines, store = run(converse(env, [msg(1, "الف"), msg(1, "ب"), msg(1, "ج"), msg(1, "/stop")], flood_max=1, flood_window=60))
     assert CustomerStore(store).get("telegram", "1").opted_out  # حقِ توقف هرگز گرفتارِ محدودیتِ سیل نمی‌شود
-    assert any("دیگه پیامِ همگانی برات نمی‌فرستیم" in s for s in sent)
+    assert any("دیگه پیامِ همگانی براتون نمی‌فرستیم" in s for s in sent)
 
 
 def test_callbacks_never_trigger_stop_or_start_handling(env):

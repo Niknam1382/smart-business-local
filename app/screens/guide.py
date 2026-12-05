@@ -10,12 +10,16 @@ from app import theme
 from app.core import guide, troubleshoot
 from app.screens import common
 from app.screens.common import fit_width
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 _S = {
     "title": ("راهنما", "Guide"), "subtitle": ("آموزش‌ها، سؤالاتِ متداول و عیب‌یابی — همه آفلاین.", "Tutorials, FAQ and troubleshooting — all offline."),
     "en_note": ("(راهنما فعلاً فارسی است)", "(the guide is in Persian for now)"),
     "search": ("جستجو در راهنما…", "Search the guide…"), "tab_articles": ("مقاله‌ها", "Articles"), "tab_faq": ("سؤالاتِ متداول", "FAQ"), "tab_fix": ("عیب‌یاب", "Troubleshooter"),
-    "none": ("چیزی پیدا نشد؛ واژه‌ی دیگری امتحان کن یا عیب‌یاب را اجرا کن.", "Nothing found; try another word or run the troubleshooter."),
+    "none": ("چیزی پیدا نشد؛ واژه‌ی دیگری امتحان کن یا عیب‌یاب رو اجرا کن.", "Nothing found; try another word or run the troubleshooter."),
     "back": ("بازگشت", "Back"), "related": ("بیشتر بخوان:", "Read more:"), "results": ("{n} نتیجه", "{n} results"),
     "start_here": ("از اینجا شروع کن", "Start here"), "prev": ("قبلی", "Previous"), "next": ("بعدی", "Next"), "read": ("{n} دقیقه مطالعه", "{n} min read"),
     "count": ("{n} مقاله", "{n} articles"),
@@ -116,6 +120,7 @@ def build(page: ft.Page, lang: str, settings, manager=None, open_article: Option
             try:
                 findings = probe() if probe else troubleshoot.run_sync(settings, bots_running=bool(manager and manager.is_running()))
             except Exception as exc:  # noqa: BLE001
+                logger.debug("خطایِ نادیده‌گرفته‌شده در work", exc_info=True)
                 findings = [troubleshoot.Finding("error", troubleshoot.FAIL, "عیب‌یاب", f"اجرا نشد: {type(exc).__name__}")]
             def paint() -> None:
                 fix_out.controls = [fix_row(f) for f in findings]

@@ -317,7 +317,7 @@ def _wait_pids() -> list:
         if parent is not None and getattr(sys, "frozen", False) and os.path.normcase(parent.exe()) == os.path.normcase(sys.executable):
             pids.append(parent.pid)
     except Exception:  # noqa: BLE001 — فقط یک بهینه‌سازی است
-        pass
+        logger.warning("خطایِ نادیده‌گرفته‌شده در _wait_pids", exc_info=True)
     return pids
 
 

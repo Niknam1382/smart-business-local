@@ -35,6 +35,7 @@ import sqlite3
 import threading
 import time
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
@@ -242,7 +243,13 @@ def _m8_shipping(conn: sqlite3.Connection) -> None:
     migrations.add_column(conn, "orders", "shipping_irr", "INTEGER NOT NULL DEFAULT 0")
 
 
-MIGRATIONS = [_m1_baseline, _m2_shop_schema, _m3_confirmed_by, _m4_discounts, _m5_finance, _m6_payment_claims, _m7_fulfillment, _m8_shipping]
+def _m9_receipt_image_purge(conn: sqlite3.Connection) -> None:
+    """D2 (۱.۲.۳): نگهداریِ محدودِ *عکسِ* رسید. فقط یک ستونِ «چه زمانی عکس پاک شد» (بدونِ UPDATE انبوه)؛
+    ردیف‌هایِ قدیمی با «''» (پاک‌نشده) می‌مانند و متن/مبلغ/کدِ رهگیریِ رسید دست‌نخورده است."""
+    migrations.add_column(conn, "payment_receipts", "image_purged_at", "TEXT NOT NULL DEFAULT ''")
+
+
+MIGRATIONS = [_m1_baseline, _m2_shop_schema, _m3_confirmed_by, _m4_discounts, _m5_finance, _m6_payment_claims, _m7_fulfillment, _m8_shipping, _m9_receipt_image_purge]
 
 _VALID_TRANSITIONS = {
     STATUS_PENDING_PAYMENT: {STATUS_PAID, STATUS_CANCELLED, STATUS_EXPIRED},
@@ -865,6 +872,48 @@ class OrderStore:
             except OSError:
                 logger.warning("حذفِ فایلِ رسید ناموفق بود", exc_info=True)
 
+    # D2: فقط سفارش‌هایِ «نهایی». pending_payment/paid/expired هرگز (پرداختِ دیررس یا بررسیِ مالک ممکن است)
+    RECEIPT_IMAGE_FINAL = (STATUS_CONFIRMED, STATUS_CLOSED, STATUS_REJECTED, STATUS_CANCELLED)
+
+    def purge_old_receipt_images(self, days: int, now: Optional[str] = None) -> int:
+        """عکسِ رسیدِ سفارش‌هایِ نهاییِ قدیمی‌تر از ``days`` روز را پاک می‌کند؛ تعدادِ عکس‌هایِ پاک‌شده را برمی‌گرداند.
+
+        متن، مبلغ، کدِ رهگیری و ۴ رقمِ آخرِ کارت می‌مانند (حسابداری و اختلاف)؛ فقط فایلِ عکس می‌رود و ردیف
+        ``file_path=''`` و ``image_purged_at`` می‌گیرد. ``days <= 0`` یعنی خاموش. فایل فقط اگر داخلِ پوشه‌یِ داده باشد
+        پاک می‌شود (دیتابیسِ دست‌کاری‌شده نمی‌تواند فایلِ دیگری را پاک کند). ``now`` (``YYYY-MM-DD HH:MM:SS``، UTC)
+        فقط برایِ تست است."""
+        if int(days or 0) <= 0:
+            return 0
+        marks = ", ".join("?" for _ in self.RECEIPT_IMAGE_FINAL)
+        clock = now or datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        conn = self._connection()
+        rows = conn.execute(
+            f"SELECT r.id AS rid, r.file_path AS file_path FROM payment_receipts r JOIN orders o ON o.id = r.order_id "
+            f"WHERE r.kind='image' AND r.file_path != '' AND r.image_purged_at = '' AND o.status IN ({marks}) "
+            f"AND o.updated_at < datetime(?, ?)",
+            (*self.RECEIPT_IMAGE_FINAL, clock, f"-{int(days)} day"),
+        ).fetchall()
+        root = get_app_data_dir().resolve()
+        purged = 0
+        for row in rows:
+            path = Path(row["file_path"])
+            try:
+                inside = path.resolve().is_relative_to(root)
+            except (OSError, ValueError):
+                inside = False
+            if inside:
+                try:
+                    path.unlink(missing_ok=True)
+                except OSError:
+                    logger.warning("حذفِ عکسِ رسید ناموفق بود؛ ردیف دست‌نخورده می‌ماند", exc_info=True)
+                    continue
+            else:
+                logger.warning("مسیرِ عکسِ رسید بیرونِ پوشه‌یِ داده است؛ فایل پاک نشد (فقط ردیف بسته شد)")
+            conn.execute("UPDATE payment_receipts SET file_path='', image_purged_at=? WHERE id=?", (clock, row["rid"]))
+            purged += 1
+        conn.commit()
+        return purged
+
     def anonymize_chat(self, platform: str, chat_id: str) -> int:
         """``/forget``: مشخصاتِ شخصی + رسیدهایِ سفارش‌های *بسته‌شده*‌ی همین چت پاک می‌شه (سفارشِ باز دست‌نخورده)."""
         marks = ", ".join("?" for _ in self._CLOSED)
@@ -928,6 +977,20 @@ class OrderStore:
         )
         conn.commit()
         return int(cur.lastrowid)
+
+    def manual_confirmations_since(self, hours: int = 24) -> list:
+        """E1: سفارش‌هایِ کارت‌به‌کارتی که **آدم** (مالک/برنامه/مدیر؛ نه ``auto``) در ``hours`` ساعتِ اخیر تأیید کرده؛
+        هر ردیف: id، total_irr، confirmed_by، match_state و مبلغِ آخرین رسید. زمان از ``updated_at`` (آخرین تغییرِ وضعیت) می‌آید."""
+        conn = self._connection()
+        rows = conn.execute(
+            "SELECT o.id AS id, o.total_irr AS total_irr, o.confirmed_by AS confirmed_by, "
+            "COALESCE((SELECT r.match_state FROM payment_receipts r WHERE r.order_id=o.id ORDER BY r.id DESC LIMIT 1), 'none') AS match_state, "
+            "COALESCE((SELECT r.amount_irr FROM payment_receipts r WHERE r.order_id=o.id ORDER BY r.id DESC LIMIT 1), 0) AS receipt_amount "
+            "FROM orders o WHERE o.status IN (?, ?) AND o.payment_method = ? AND o.confirmed_by NOT IN ('', 'auto') "
+            "AND o.updated_at >= datetime('now', ?) ORDER BY o.id",
+            (STATUS_CONFIRMED, STATUS_CLOSED, METHOD_CARD_TO_CARD, f"-{int(hours)} hour"),
+        ).fetchall()
+        return [dict(r) for r in rows]
 
     def receipts_for(self, order_id: int, limit: int = 10) -> list:
         """رسیدهایِ یک سفارش، از تازه به قدیم (برای صفحه‌ی سفارش‌ها و پیامِ مالک)."""

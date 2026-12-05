@@ -308,6 +308,7 @@ class InvoiceService:
             try:
                 await self._deliver(platform, chat_id, inv)
             except Exception as exc:  # noqa: BLE001
+                logger.warning("خطایِ نادیده‌گرفته‌شده در _attempt", exc_info=True)
                 from app.core.adapter_common import looks_unreachable
 
                 last = f"{type(exc).__name__}: {exc}"[:160]

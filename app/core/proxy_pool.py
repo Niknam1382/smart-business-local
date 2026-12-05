@@ -25,6 +25,10 @@ import re
 import time
 from dataclasses import dataclass, field
 from typing import Awaitable, Callable, Optional
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 SUPPORTED_SCHEMES = ("socks5", "socks4", "http")
 DEFAULT_SCHEME = "socks5"
@@ -320,6 +324,7 @@ async def probe_proxy(url: str, timeout: float = 8.0, target: str = PROBE_URL) -
                 await response.read()
         return (time.monotonic() - started) * 1000.0
     except Exception:  # noqa: BLE001 — هر خطایی (شبکه، TLS، رد شدن، timeout) یعنی «کار نمی‌کنه»
+        logger.warning("خطایِ نادیده‌گرفته‌شده در probe_proxy", exc_info=True)
         return None
 
 

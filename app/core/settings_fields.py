@@ -34,6 +34,10 @@ from typing import Callable, Optional
 
 from app.core import admins as am
 from app.core.settings import normalize_shipping_methods
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 # ------------------------------------------------------------------ مجوزها ----
 
@@ -162,6 +166,8 @@ _PAY_FIELDS = (
           hint_fa="بعد از «پرداخت کردم» ربات از مشتری رسید می‌خواهد (متن یا عکس)."),
     _bool("receipt_amount_check", "pay", "مطابقتِ مبلغِ رسید", "Match receipt amount",
           hint_fa="اگر مبلغِ رسید با سفارش نخواند، اختلاف در اعلان برجسته می‌شود."),
+    _bool("manual_confirm_digest", "pay", "خلاصه‌یِ روزانه‌یِ تأییدهایِ دستی", "Daily summary of manual confirmations",
+          hint_fa="هر شب (بعد از ساعتِ ۲۱) اگر آن روز سفارشِ کارت‌به‌کارتی را دستی تأیید کرده باشی، یک خلاصه برایِ مالک می‌آید؛ ناهماهنگیِ مبلغ برجسته است."),
     _bool("alert_on_payment_claim", "pay", "هشدارِ فوریِ «پرداخت کردم»", "Instant payment-claim alarm",
           hint_fa="با روشن بودن، به محض اعلامِ پرداخت، مالک و مدیرانِ تصمیم‌گیرنده خبردار می‌شوند."),
     _bool("auto_confirm_gateway_payments", "pay", "تأییدِ خودکارِ پرداختِ درگاه", "Auto-confirm gateway payments",
@@ -302,6 +308,8 @@ _MSG_FIELDS = (
 # --------------------------------------------------------- حریمِ خصوصی ----
 
 _PRIVACY_FIELDS = (
+    _int("receipt_image_days", "privacy", "نگهداریِ عکسِ رسیدها", "Receipt image retention", 0, 3650, (30, 90, 180), unit=" روز",
+         hint_fa="۰ = هیچ‌وقت پاک نشود؛ N = عکسِ رسیدِ سفارش‌هایِ تأییدشده، رد‌شده، لغوشده یا بسته‌شده‌یِ قدیمی‌تر از N روز پاک می‌شود (متن و مبلغ می‌ماند)."),
     _int("retention_days", "privacy", "نگهداریِ گفتگوها", "Conversation retention", 0, 3650, (7, 30, 90), unit=" روز",
          hint_fa="۰ = هیچ‌وقت پاک نشود؛ N = گفتگوهای قدیمی‌تر از N روز پاک و سفارش‌های بسته‌شده‌ی قدیمی ناشناس می‌شوند."),
 )
@@ -380,6 +388,7 @@ def read(settings, f: SettingField):
         try:
             return f.reader(settings)
         except Exception:  # noqa: BLE001 — نمایشِ یک تنظیم نباید پنل را بشکنه
+            logger.warning("خطایِ نادیده‌گرفته‌شده در read", exc_info=True)
             return None
     return getattr(settings, f.key, None)
 
@@ -485,6 +494,7 @@ def validate(settings, f: SettingField, raw):
         try:
             error = f.extra_check(settings, value) or ""
         except Exception:  # noqa: BLE001 — سنجشِ ناکام یعنی «ننویس»
+            logger.warning("خطایِ نادیده‌گرفته‌شده در validate", exc_info=True)
             error = "این مقدار با تنظیمِ دیگری نمی‌خواند."
         if error:
             raise FieldError(error)
@@ -565,5 +575,6 @@ def after_change(f: SettingField, settings) -> bool:
     try:
         _change_listener(f.key, settings)
     except Exception:  # noqa: BLE001 — تنظیم ذخیره شد؛ فقط اثرِ فوری نیفتاد
+        logger.warning("خطایِ نادیده‌گرفته‌شده در after_change", exc_info=True)
         return False
     return True

@@ -207,7 +207,7 @@ def test_build_order_summary_and_confirmed_text(tmp_path):
     assert "جمع کل: 10,400,000 ریال" in summary
 
     confirmed = build_order_confirmed_text(order)
-    assert "تایید شد" in confirmed and summary in confirmed
+    assert "تأیید شد" in confirmed and summary in confirmed
 
 
 # ------------------------------------------------------------ وضعیتِ «ارسال»

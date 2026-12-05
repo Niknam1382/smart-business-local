@@ -13,7 +13,7 @@ from app.core.orders import MIGRATIONS as ORDERS_MIGRATIONS, OrderStore
 from app.core.products import ProductStore
 
 # نسخه‌هایِ میخ‌کوب‌شده: هر افزایشِ عمدی باید این‌جا ثبت بشه، وگرنه مهاجرت‌هایِ بی‌سروصدا رد می‌شن
-LATEST = {"products.db": 4, "orders.db": 8, "conversations.db": 7}
+LATEST = {"products.db": 4, "orders.db": 9, "conversations.db": 7}
 
 # ---- اسکیمای دقیقِ ۰.۵.۰ (inline، مستقل از کدِ فعلی) ----
 V05_PRODUCTS = """
@@ -92,7 +92,7 @@ def test_schema_versions_are_pinned():
     مکالمه‌ها ۷ (مهاجرتِ ۷ = ستونِ daily_ai_limit برای محدودیتِ شخصیِ روزانه‌ی AI، قلم ۶)."""
     assert migrations.latest_version("products.db") == LATEST["products.db"] == 4
     assert migrations.latest_version("conversations.db") == LATEST["conversations.db"]
-    assert len(ORDERS_MIGRATIONS) == migrations.latest_version("orders.db") == LATEST["orders.db"] == 8
+    assert len(ORDERS_MIGRATIONS) == migrations.latest_version("orders.db") == LATEST["orders.db"] == 9
 
 
 def test_very_old_orders_table_without_phase4_columns_upgrades(tmp_path):
@@ -168,11 +168,11 @@ def test_orders_v5_with_data_upgrades_to_v6_and_is_idempotent(tmp_path):
 
     shape_latest = shape()
     conn = sqlite3.connect(db)
-    assert migrations.apply_migrations(conn, ORDERS_MIGRATIONS, name="orders.db") == 8
-    assert migrations.apply_migrations(conn, ORDERS_MIGRATIONS, name="orders.db") == 8
+    assert migrations.apply_migrations(conn, ORDERS_MIGRATIONS, name="orders.db") == 9
+    assert migrations.apply_migrations(conn, ORDERS_MIGRATIONS, name="orders.db") == 9
     conn.close()
     assert shape() == shape_latest
-    assert migrations.file_version(db) == 8
+    assert migrations.file_version(db) == 9
     assert orders.get(1).customer_name == "علی" and orders.get(2).gateway_ref == "code-2"
 
 
@@ -202,7 +202,7 @@ def test_orders_v6_upgrades_to_v7_with_empty_fulfillment(tmp_path):
     conn = sqlite3.connect(db)
     assert {"fulfillment", "tracking_code"} <= migrations.table_columns(conn, "orders")
     assert conn.execute("SELECT fulfillment, tracking_code, status FROM orders WHERE id=1").fetchone() == ("", "", "confirmed")
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 8
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 9
     conn.close()
 
     orders.set_fulfillment(1, "preparing", tracking_code="TG-9")  # ستون‌هایِ تازه واقعاً قابل‌نوشتن‌اند
@@ -236,7 +236,7 @@ def test_orders_v7_upgrades_to_v8_with_empty_shipping(tmp_path):
     conn = sqlite3.connect(db)
     assert {"shipping_method", "shipping_irr"} <= migrations.table_columns(conn, "orders")
     assert conn.execute("SELECT shipping_method, shipping_irr FROM orders WHERE id=1").fetchone() == ("", 0)
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 8
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 9
     conn.close()
 
 

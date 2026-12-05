@@ -15,8 +15,10 @@ import json
 import errno
 import re
 import shutil
+import socket
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -24,8 +26,16 @@ import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 CHUNK_SIZE = 1024 * 256  # ۲۵۶ کیلوبایت در هر خوندن
+# هر خواندنِ سوکت حداکثر این‌قدر منتظر می‌ماند؛ بعدش «لغو؟» پرسیده می‌شود و دوباره می‌خوانیم.
+# قبلاً خواندن تا ۳۰ ثانیه بلاک می‌ماند و روی اینترنتِ کند «لغو» عملاً کار نمی‌کرد (۱٫۲٫۳).
+READ_POLL_SECONDS = 1.0
+CANCEL_POLL_SECONDS = 0.2
 USER_AGENT = "SmartBusinessLocal/1.0 (+https://github.com)"
 
 
@@ -35,6 +45,8 @@ class DownloadError(Exception):
 
 class DownloadCancelled(Exception):
     """کاربر خودش زده «توقف»؛ فایلِ .part برایِ ادامه نگه می‌مونه."""
+
+    partial: bytes = b""  # بایت‌هایِ نیمه‌قطعه که تا لحظه‌ی لغو رسیده بود؛ نوشته می‌شود تا ادامه از همان‌جا باشد
 
 
 class IntegrityError(DownloadError):
@@ -106,6 +118,91 @@ def _open(url: str, start: int, timeout: float, allowed_hosts: Optional[set] = N
         return urllib.request.urlopen(request, timeout=timeout)
     opener = urllib.request.build_opener(_GuardedRedirect(allowed_hosts))
     return opener.open(request, timeout=timeout)
+
+
+def _open_cancellable(url: str, start: int, timeout: float, allowed_hosts: Optional[set], should_cancel):
+    """باز کردنِ اتصال، بدونِ اینکه «لغو» پشتِ اتصالِ کند گیر کند.
+
+    اتصال و دست‌دادنِ TLS تا ``timeout`` ثانیه می‌تواند طول بکشد؛ پس اینجا در یک ترد انجام می‌شود و
+    هر ۰٫۲ ثانیه «لغو؟» پرسیده می‌شود. اگر لغو شد، تردِ اتصال رها می‌شود (daemon است و خودش تمام می‌شود)
+    و اگر بعداً اتصال برقرار شد، بسته می‌شود."""
+    if should_cancel is None:
+        return _open(url, start, timeout, allowed_hosts)
+    box: dict = {}
+    abandoned = threading.Event()
+
+    def work() -> None:
+        try:
+            box["response"] = _open(url, start, timeout, allowed_hosts)
+        except BaseException as exc:  # noqa: BLE001 — همان استثنا در تردِ اصلی بالا می‌آید
+            logger.warning("خطایِ نادیده‌گرفته‌شده در work", exc_info=True)
+            box["error"] = exc
+            return
+        if abandoned.is_set():
+            logger.debug("اتصالِ رهاشده (کاربر لغو کرده بود) بعد از برقرارشدن بسته شد")
+            try:
+                box["response"].close()
+            except Exception:  # noqa: BLE001
+                logger.warning("خطایِ نادیده‌گرفته‌شده در work", exc_info=True)
+
+    worker = threading.Thread(target=work, name="download-connect", daemon=True)
+    worker.start()
+    while worker.is_alive():
+        worker.join(CANCEL_POLL_SECONDS)
+        if worker.is_alive() and should_cancel():
+            abandoned.set()
+            logger.debug("تردِ اتصال رها شد (لغو پیش از برقراریِ اتصال)؛ daemon است و خودش تمام می‌شود")
+            raise DownloadCancelled()
+    if "error" in box:
+        raise box["error"]
+    return box["response"]
+
+
+def _short_read_timeout(response, seconds: float) -> bool:
+    """سقفِ انتظارِ هر خواندن را کوتاه می‌کند تا «لغو» پشتِ سرورِ ساکت گیر نکند.
+
+    به ``response.fp.raw._sock`` تکیه دارد (جزئیاتِ داخلیِ http.client). ``True`` = تنظیم شد. اگر پایتونِ دیگری این ویژگی را
+    نداشته باشد ``False`` می‌دهد و **هشدار** می‌نویسد (لغو تا ``timeout`` کامل، مثلاً ۳۰ ثانیه، دیر می‌شود)؛
+    ``tests/test_downloader_cancel.py`` در آن حالت شکست می‌خورد تا بی‌صدا رد نشود."""
+    try:
+        response.fp.raw._sock.settimeout(seconds)
+        return True
+    except Exception:  # noqa: BLE001 — دانلود ادامه می‌دهد، فقط لغو کندتر می‌شود
+        logger.warning("تنظیمِ سقفِ خواندن ممکن نشد؛ «لغو» ممکن است تا پایانِ timeoutِ کامل دیر اعمال شود", exc_info=True)
+        return False
+
+
+def _read_chunk(response, size: int, should_cancel, stall_limit: float) -> bytes:
+    """یک قطعه‌ی کامل (تا ``size`` بایت) می‌خواند و هر بار که سرور ساکت یا کند بود «لغو؟» می‌پرسد.
+
+    از ``read1`` استفاده می‌شود چون بعد از timeout بایتی گم نمی‌کند (``read(n)`` ممکن است نیمه‌خوانده‌ها را دور
+    بریزد). بایت‌هایِ رسیده تا تکمیلِ قطعه در همین تابع جمع می‌شوند، پس اندازه‌ی قطعه‌ها مثلِ قبل است.
+    اگر ``stall_limit`` ثانیه هیچ بایتی نیامد، TimeoutError می‌دهد و منبعِ بعدی امتحان می‌شود."""
+    reader = getattr(response, "read1", None) or response.read
+    buf = b""
+    waited = 0.0
+    while len(buf) < size:
+        began = time.monotonic()
+        try:
+            piece = reader(size - len(buf))
+        except (socket.timeout, TimeoutError):
+            waited += max(time.monotonic() - began, 0.001)
+            if should_cancel is not None and should_cancel():
+                stop = DownloadCancelled()
+                stop.partial = buf
+                raise stop from None
+            if waited >= stall_limit:
+                raise TimeoutError("پاسخی نیامد") from None
+            continue
+        if not piece:
+            break
+        buf += piece
+        waited = 0.0
+        if should_cancel is not None and should_cancel():  # سرورِ کند که قطره‌قطره می‌فرستد هم لغو می‌شود
+            stop = DownloadCancelled()
+            stop.partial = buf
+            raise stop
+    return buf
 
 
 def sha256_file(path: Path) -> str:
@@ -237,16 +334,22 @@ def _download_with_curl(curl: str, url: str, dest: Path, part: Path, expected_sh
             if should_cancel is not None and should_cancel():
                 proc.terminate()
                 try:
-                    proc.wait(timeout=5)
+                    proc.wait(timeout=2)
                 except Exception:  # noqa: BLE001
+                    logger.warning("خطایِ نادیده‌گرفته‌شده در _download_with_curl", exc_info=True)
                     proc.kill()
+                if part.exists():  # فایلِ نیمه‌دانلود می‌ماند و دفعه‌ی بعد ادامه می‌دهد
+                    try:
+                        _write_meta(part, ResumeMeta(url=url, sha256=expected_sha256, total=total))
+                    except OSError:
+                        pass
                 raise DownloadCancelled()
             if on_progress is not None:
                 try:
                     on_progress(part.stat().st_size if part.exists() else 0, total)
                 except OSError:
                     pass
-            time.sleep(0.4)
+            time.sleep(CANCEL_POLL_SECONDS)
     finally:
         if proc.poll() is None:
             proc.kill()
@@ -258,6 +361,7 @@ def _download_with_curl(curl: str, url: str, dest: Path, part: Path, expected_sh
         out = getattr(proc, "stdout", None)
         final_url = (out.read() or b"").decode("utf-8", "replace").strip() if out is not None else ""
     except Exception:  # noqa: BLE001
+        logger.warning("خطایِ نادیده‌گرفته‌شده در _download_with_curl", exc_info=True)
         final_url = ""
     if allowed_hosts and final_url:
         final_host = (urllib.parse.urlparse(final_url).hostname or "").lower()
@@ -313,7 +417,8 @@ def _download_one(
         start = 0  # ادامه‌ی این فایل به این منبع تعلق نداره؛ از اول
         _drop(part)
 
-    response = _open(url, start, timeout, allowed_hosts)
+    response = _open_cancellable(url, start, timeout, allowed_hosts, should_cancel)
+    _short_read_timeout(response, READ_POLL_SECONDS)
     with response:
         status = getattr(response, "status", 200) or response.getcode()
         if start and status != 206:  # سرور ادامه را قبول نکرد → از صفر
@@ -341,7 +446,14 @@ def _download_one(
                 if should_cancel is not None and should_cancel():
                     _write_meta(part, ResumeMeta(url=url, sha256=expected_sha256, total=total))
                     raise DownloadCancelled()
-                chunk = response.read(CHUNK_SIZE)
+                try:
+                    chunk = _read_chunk(response, CHUNK_SIZE, should_cancel, timeout)
+                except DownloadCancelled as stop:
+                    if stop.partial:
+                        handle.write(stop.partial)
+                    handle.flush()
+                    _write_meta(part, ResumeMeta(url=url, sha256=expected_sha256, total=total))
+                    raise
                 if not chunk:
                     break
                 downloaded += len(chunk)

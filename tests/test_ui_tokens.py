@@ -129,3 +129,16 @@ def test_run_on_ui_runs_painting_on_the_ui_loop_and_never_raises():
 
     common.run_on_ui(LoopPage(), boom)  # نباید استثنا بیرون بیاید
     common.run_on_ui(FakePage(), boom)
+
+
+def test_info_banner_and_status_pill_use_semantic_colours_only():
+    """۱٫۲٫۳: نوارِ پیام و قرصِ وضعیت فقط رنگِ معنایی می‌گیرند؛ ACCENT (رنگِ هویت) برایِ «توجه» نیست."""
+    for kind, color in (("info", theme.INFO), ("warning", theme.WARNING), ("success", theme.SUCCESS), ("danger", theme.DANGER)):
+        banner = common.info_banner("متن", kind, key="b")
+        assert banner.bgcolor == theme.alpha(color, 0x14) and collect_text(banner) == "متن"
+        assert common.status_pill("آماده", kind).bgcolor == theme.alpha(color, 0x1F)
+    assert common.info_banner("x", "نامعلوم").bgcolor == theme.alpha(theme.INFO, 0x14)  # ناشناخته ⇒ خنثی، نه خطا
+
+
+def test_the_hero_gradient_matches_the_new_flat_indigo_logo():
+    assert theme.HERO_END == "#3730A3" and theme.PRIMARY == "#4F46E5"

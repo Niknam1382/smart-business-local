@@ -116,6 +116,7 @@ def extra_info_lines(order: Order) -> list:
     try:
         labels = _label_provider() if _label_provider is not None else {}
     except Exception:  # noqa: BLE001
+        logger.warning("خطایِ نادیده‌گرفته‌شده در extra_info_lines", exc_info=True)
         labels = {}
     labels = {**{f.id: f.label for f in cf.default_fields("fa")}, **labels}
     legacy_ids = {"name", "address", "notes"}  # این‌ها در ستون‌های قدیمیِ سفارش (و خطوطِ بالا) نمایش داده می‌شن

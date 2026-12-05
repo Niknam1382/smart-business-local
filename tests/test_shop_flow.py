@@ -371,7 +371,7 @@ def test_my_orders_shows_fulfillment_state_and_tracking(h):
     lst = h.say("📦 سفارش‌های من")
     assert any("ارسال شده" in label for label in labels(lst)), "ردیفِ لیست برچسبِ ارسال را دارد"
     detail = h.tap(find(lst, "c:od:"))
-    assert "✅ تایید شده · 🚚 ارسال شده" in texts(detail) and "TG-42" in texts(detail)
+    assert "✅ تأیید شده · 🚚 ارسال شده" in texts(detail) and "TG-42" in texts(detail)
     # سفارشِ مشتریِ دیگر نباید این را ببینه (مالکیت مثلِ قبل رعایت می‌شه)
     assert h.tap(f"c:od:{oid}", chat="2").answer
 

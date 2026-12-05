@@ -1,7 +1,7 @@
 """بنرِ غیرمزاحمِ «نسخه‌ی تازه منتشر شده» (N14a) + نصبِ یک‌کلیکی (N14b).
 
 نوارِ باریکِ بالای صفحه؛ «بعداً» تا نسخه‌ی بعدی پنهانش می‌کنه. اگه نصبِ خودکار ممکن باشه («نصبِ به‌روزرسانی»)،
-همین نوار مراحل را نشون می‌ده (تأیید ← پیشرفت ← بازراه‌اندازی) بدونِ پنجره‌ی جداگانه:
+همین نوار مراحل رو نشون می‌ده (تأیید ← پیشرفت ← بازراه‌اندازی) بدونِ پنجره‌ی جداگانه:
 
     idle ──نصب──▶ confirm ──بله──▶ working ──▶ restarting (برنامه بسته می‌شه)
                      │                 ├──▶ downloaded (فقط macOS/لینوکس: فایلِ تأییدشده در Downloads)
@@ -22,6 +22,10 @@ from app.core import update_install
 from app.core.updater import UpdateInfo
 from app.i18n import STRINGS, t
 from app.screens import common
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 _RETRYABLE = {"network", "size_mismatch", "disk", "busy", "launch", "backup", "unexpected"}
 
@@ -70,7 +74,7 @@ def build(
         try:
             page.update()
         except Exception:  # noqa: BLE001 — پیشرفتِ بنر هرگز نباید برنامه را بشکند
-            pass
+            logger.debug("خطایِ نادیده‌گرفته‌شده در refresh", exc_info=True)
 
     def goto(step: str, **extra) -> None:
         state.update(step=step, **extra)
@@ -99,7 +103,7 @@ def build(
             try:
                 on_resume()
             except Exception:  # noqa: BLE001
-                pass
+                logger.debug("خطایِ نادیده‌گرفته‌شده در resume", exc_info=True)
 
     def worker() -> None:
         def progress(phase: str, fraction: Optional[float]) -> None:
@@ -117,6 +121,7 @@ def build(
                 common.run_on_ui(page, lambda: goto("error", error=code))
             return
         except Exception:  # noqa: BLE001 — هیچ خطایی بنر را در حالتِ «در حال نصب» گیر نمی‌اندازه
+            logger.debug("خطایِ نادیده‌گرفته‌شده در worker", exc_info=True)
             resume()
             common.run_on_ui(page, lambda: goto("error", error="unexpected"))
             return

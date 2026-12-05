@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "Smart Business Local"
+type: software
+version: "1.2.3"
+license: MIT
+repository-code: "https://github.com/Niknam1382/smart-business-local"
+url: "https://github.com/Niknam1382/smart-business-local"
+abstract: >-
+  A shop assistant for Telegram and Bale that runs on your own Windows or Linux PC,
+  with a local AI model (llama.cpp, GGUF files). Products, orders and chats stay on the machine.
+keywords:
+  - telegram-bot
+  - bale
+  - local-ai
+  - llama-cpp
+  - e-commerce
+  - persian
+  - self-hosted
+authors:
+  - alias: "Niknam1382"

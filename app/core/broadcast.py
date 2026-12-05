@@ -649,6 +649,7 @@ class BroadcastEngine:
             except asyncio.CancelledError:
                 raise
             except Exception as exc:  # noqa: BLE001
+                logger.warning("خطایِ نادیده‌گرفته‌شده در _step", exc_info=True)
                 kind, delay = classify_error(exc)
                 if kind == KIND_RATE_LIMIT:
                     streak = self._rl_streak[platform] = self._rl_streak.get(platform, 0) + 1

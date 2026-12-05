@@ -50,7 +50,7 @@ def open_url(page: ft.Page, url: str) -> bool:
 
 
 def open_folder(path) -> bool:
-    """پوشه را در مدیرِ فایلِ سیستم باز می‌کند (ویندوز/مک/لینوکس). هرگز exception نمی‌دهد."""
+    """پوشه رو در مدیرِ فایلِ سیستم باز می‌کنه (ویندوز/مک/لینوکس). هرگز exception نمی‌ده."""
     import os
     import subprocess
     import sys
@@ -130,7 +130,7 @@ def section_header(icon: str, text: str) -> ft.Control:
 
 
 def show_notice(page: ft.Page, title: str, text: str, ok_label: str = "باشه", key: str = "notice_dialog") -> bool:
-    """پنجره‌ی اطلاع‌رسانیِ ساده (یک دکمه). ``True`` اگر نمایش داده شد؛ هرگز exception نمی‌دهد (۱٫۲٫۲)."""
+    """پنجره‌ی اطلاع‌رسانیِ ساده (یک دکمه). ``True`` اگر نمایش داده شد؛ هرگز exception نمی‌ده (۱٫۲٫۲)."""
 
     def close(_e=None) -> None:
         pop = getattr(page, "pop_dialog", None)
@@ -139,7 +139,7 @@ def show_notice(page: ft.Page, title: str, text: str, ok_label: str = "باشه"
                 pop()
                 return
             except Exception:  # noqa: BLE001
-                pass
+                logger.debug("خطایِ نادیده‌گرفته‌شده در close", exc_info=True)
         dialog.open = False
         page.update()
 
@@ -161,6 +161,7 @@ def show_notice(page: ft.Page, title: str, text: str, ok_label: str = "باشه"
                 overlay.append(dialog)
                 page.update()
     except Exception:  # noqa: BLE001
+        logger.debug("خطایِ نادیده‌گرفته‌شده در show_notice", exc_info=True)
         return False
     return True
 
@@ -199,8 +200,47 @@ def empty_state(page: ft.Page, icon: str, text: str, key: Optional[str] = None) 
     )
 
 
+_BANNER_KINDS = {
+    "info": (theme.INFO, ft.Icons.INFO_OUTLINE_ROUNDED),
+    "warning": (theme.WARNING, ft.Icons.WARNING_AMBER_ROUNDED),
+    "success": (theme.SUCCESS, ft.Icons.CHECK_CIRCLE_OUTLINE_ROUNDED),
+    "danger": (theme.DANGER, ft.Icons.ERROR_OUTLINE_ROUNDED),
+}
+
+
+def info_banner(text: str, kind: str = "info", key: Optional[str] = None) -> ft.Control:
+    """نوارِ پیامِ یکدست (۱٫۲٫۳): آیکن + متنِ wrap‌شونده با رنگِ معنایی؛ «توجه» فقط با رنگِ معنایی نشان داده می‌شه، نه ACCENT."""
+    color, icon = _BANNER_KINDS.get(kind, _BANNER_KINDS["info"])
+    return ft.Container(
+        key=key,
+        padding=ft.Padding.symmetric(horizontal=theme.SPACE_MD, vertical=theme.SPACE_SM),
+        border_radius=theme.RADIUS_FIELD,
+        bgcolor=theme.alpha(color, 0x14),
+        content=ft.Row(
+            spacing=theme.SPACE_SM,
+            vertical_alignment=ft.CrossAxisAlignment.START,
+            controls=[
+                ft.Icon(icon=icon, size=18, color=color),
+                ft.Text(text, size=12.5, color=color, expand=True, selectable=True),
+            ],
+        ),
+    )
+
+
+def status_pill(text: str, kind: str = "info", key: Optional[str] = None) -> ft.Control:
+    """قرصِ وضعیتِ کوچک (کنارِ عنوان/ردیف): متنِ کوتاه با رنگِ معنایی."""
+    color = _BANNER_KINDS.get(kind, _BANNER_KINDS["info"])[0]
+    return ft.Container(
+        key=key,
+        padding=ft.Padding.symmetric(horizontal=theme.SPACE_SM, vertical=3),
+        border_radius=theme.RADIUS_PILL,
+        bgcolor=theme.alpha(color, 0x1F),
+        content=ft.Text(text, size=theme.FONT_CAPTION, color=color, weight=ft.FontWeight.W_600),
+    )
+
+
 def error_note(text: str, key: Optional[str] = None) -> ft.Control:
-    """پیامِ خطای کوتاه و راست‌چین با نوارِ رنگیِ کنارش (۱٫۲٫۱)؛ متن wrap می‌شود."""
+    """پیامِ خطای کوتاه و راست‌چین با نوارِ رنگیِ کنارش (۱٫۲٫۱)؛ متن wrap می‌شه."""
     return ft.Container(
         key=key,
         padding=ft.Padding.symmetric(horizontal=theme.SPACE_MD, vertical=theme.SPACE_SM),
@@ -274,21 +314,22 @@ def page_header(page: ft.Page, icon: str, title: str, subtitle: str = "", hero: 
 
 
 def _mounted(owner: ft.Control) -> bool:
-    """در Flet 1.0 ``Control.page`` یک property است که پیش از mount شدن RuntimeError می‌دهد؛
-    ``getattr(..., None)`` آن استثنا را نمی‌بلعد و تردِ تیکر را در اولین تیک می‌کُشت (باگِ واقعی:
+    """در Flet 1.0 ``Control.page`` یک property است که پیش از mount شدن RuntimeError می‌ده؛
+    ``getattr(..., None)`` آن استثنا رو نمی‌بلعد و تردِ تیکر رو در اولین تیک می‌کُشت (باگِ واقعی:
     نوارِ پیشرفتِ دانلود هرگز جلو نمی‌رفت)."""
     try:
         return getattr(owner, "page", None) is not None
     except Exception:  # noqa: BLE001 — هنوز به صفحه اضافه نشده
+        logger.debug("خطایِ نادیده‌گرفته‌شده در _mounted", exc_info=True)
         return False
 
 
 def start_ticker(page: ft.Page, owner: ft.Control, tick: Callable[[], None], seconds: float = 15.0, sleep: Callable[[float], None] = time.sleep) -> threading.Thread:
     """بازتازه‌کنندگیِ دوره‌ایِ بخشی از صفحه (تایمرِ معکوسِ زنده).
 
-    هر ``seconds`` ثانیه ``tick()`` را صدا می‌زنه و ``page.update()``. تا وقتی ``owner`` هنوز به صفحه
+    هر ``seconds`` ثانیه ``tick()`` رو صدا می‌زنه و ``page.update()``. تا وقتی ``owner`` هنوز به صفحه
     اضافه نشده صبر می‌کنه (نه اینکه بمیره)؛ وقتی قبلاً mount شده دیده شد و حالا از صفحه برداشته شده
-    (کاربر صفحه را عوض کرد) یا خطایی پیش اومد، متوقف می‌شه."""
+    (کاربر صفحه رو عوض کرد) یا خطایی پیش اومد، متوقف می‌شه."""
 
     broken: list = []  # tickِ خراب (روی حلقه‌ی رابط) ثبت می‌شود تا تیکر متوقف شود
 
@@ -319,6 +360,7 @@ def start_ticker(page: ft.Page, owner: ft.Control, tick: Callable[[], None], sec
                 unmounted_ticks = 0
                 run_on_ui(page, paint)  # نقاشی روی حلقه‌ی رابط (۱٫۲٫۱)
             except Exception:  # noqa: BLE001 — کنترل حذف شده/صفحه بسته؛ بی‌صدا متوقف
+                logger.debug("خطایِ نادیده‌گرفته‌شده در loop", exc_info=True)
                 return
 
     thread = threading.Thread(target=loop, name="ui-ticker", daemon=True)
@@ -413,12 +455,12 @@ def step_dots(current: int, total: int, active_color: str = None) -> ft.Control:
 
 
 def run_on_ui(page: ft.Page, fn: Callable[[], None]) -> None:
-    """``fn`` را روی حلقه‌ی رابط اجرا می‌کند و **هرگز استثنا نمی‌اندازد** (۱٫۲٫۱).
+    """``fn`` رو روی حلقه‌ی رابط اجرا می‌کنه و **هرگز استثنا نمی‌اندازد** (۱٫۲٫۱).
 
-    علتِ «دانلودِ مدل با RuntimeError می‌ماند»: نوار/متنِ پیشرفت از تردِ دانلود دست‌کاری می‌شد و در Flet 1.0 این کار از
-    بیرونِ حلقه‌ی رابط ``RuntimeError`` می‌دهد؛ خطا از callbackِ پیشرفت به خودِ دانلود می‌رسید و آن را قطع می‌کرد.
-    حالا نقاشی روی حلقه‌ی رابط انجام می‌شود و خطایش فقط لاگ می‌شود، نه دانلود را می‌کُشد. در تست/وبِ بدونِ
-    ``run_task``، همان‌جا (هم‌زمان) اجرا می‌شود."""
+    علتِ «دانلودِ مدل با RuntimeError می‌مونه»: نوار/متنِ پیشرفت از تردِ دانلود دست‌کاری می‌شد و در Flet 1.0 این کار از
+    بیرونِ حلقه‌ی رابط ``RuntimeError`` می‌ده؛ خطا از callbackِ پیشرفت به خودِ دانلود می‌رسید و آن رو قطع می‌کرد.
+    حالا نقاشی روی حلقه‌ی رابط انجام می‌شه و خطایش فقط لاگ می‌شه، نه دانلود رو می‌کُشد. در تست/وبِ بدونِ
+    ``run_task``، همان‌جا (هم‌زمان) اجرا می‌شه."""
 
     async def _go() -> None:
         try:
@@ -440,7 +482,7 @@ def run_on_ui(page: ft.Page, fn: Callable[[], None]) -> None:
 
 
 def fit_width(page: ft.Page, preferred: int, reserve: int = 300, minimum: int = 280) -> int:
-    """عرضِ دلخواه را به پنجره‌ی فعلی می‌چسباند (۱٫۲٫۰): در پنجره‌ی کوچک یا مقیاسِ ۱۵۰٪ ویندوز کادرِ ثابت‌عرض از صفحه بیرون
+    """عرضِ دلخواه رو به پنجره‌ی فعلی می‌چسباند (۱٫۲٫۰): در پنجره‌ی کوچک یا مقیاسِ ۱۵۰٪ ویندوز کادرِ ثابت‌عرض از صفحه بیرون
     نمی‌زند. ``reserve`` = نوارِ کناری + حاشیه‌ها. اگر پهنای صفحه ناشناخته بود، همان مقدارِ دلخواه."""
     width = getattr(page, "width", None)
     if not isinstance(width, (int, float)) or width <= 0:
@@ -449,11 +491,12 @@ def fit_width(page: ft.Page, preferred: int, reserve: int = 300, minimum: int = 
 
 
 def _shape_style(**extra):
-    """گوشه‌ی گردِ یکسان برای دکمه‌ها (۱٫۲٫۰). اگر نسخه‌ی Flet پارامتری را نپذیرد، به ظاهرِ پیش‌فرض برمی‌گردد
+    """گوشه‌ی گردِ یکسان برای دکمه‌ها (۱٫۲٫۰). اگر نسخه‌ی Flet پارامتری رو نپذیرد، به ظاهرِ پیش‌فرض برمی‌گردد
     تا هیچ‌وقت ساختِ دکمه نشکند."""
     try:
         return ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=theme.RADIUS_FIELD), **extra)
     except Exception:  # noqa: BLE001
+        logger.debug("خطایِ نادیده‌گرفته‌شده در _shape_style", exc_info=True)
         return None
 
 
@@ -542,7 +585,7 @@ def ghost(
     tooltip: Optional[str] = None,
 ) -> ft.Button:
     """دکمه‌ی بی‌قاب (کم‌اهمیت ولی با سطحِ لمسیِ کامل): بدونِ پس‌زمینه، متنِ نیوی.
-    جایی که قبلاً یک ``ft.Container(ink=True)`` نقشِ دکمه را بازی می‌کرد."""
+    جایی که قبلاً یک ``ft.Container(ink=True)`` نقشِ دکمه رو بازی می‌کرد."""
     return ft.Button(
         key=key,
         content=label,

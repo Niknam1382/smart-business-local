@@ -1,4 +1,4 @@
-"""N19 — صفحه‌ی «مالی و فاکتور» (UI با Page جعلی؛ منطق در test_finance*.py / test_invoices.py)."""
+"""N19 — صفحه‌ی «خلاصه‌یِ فروش و فاکتور» (UI با Page جعلی؛ منطق در test_finance*.py / test_invoices.py)."""
 
 import pytest
 from fake_page import FakePage, collect_text, find, fire

@@ -18,8 +18,8 @@ def _order():
 
 def test_default_persian_text_is_unchanged():
     assert build_order_summary_text(_order()) == "سفارش #7\n- هدفون ×2 = 2,400,000 ریال\nجمع کل: 2,400,000 ریال"
-    assert build_order_confirmed_text(_order()).startswith("سفارشتون تایید شد 🎉\n\nسفارش #7")
-    assert shop_texts.t("pay.left", minutes=5) == "⏳ تا 5 دقیقه‌ی دیگه موجودی برات رزرو شده."
+    assert build_order_confirmed_text(_order()).startswith("سفارشتون تأیید شد 🎉\n\nسفارش #7")
+    assert shop_texts.t("pay.left", minutes=5) == "⏳ تا 5 دقیقه‌ی دیگه موجودی براتون رزرو شده."
 
 
 def test_every_key_has_both_languages_and_valid_placeholders():
@@ -79,7 +79,7 @@ def test_invalid_overrides_are_rejected(key, text, match):
 def test_render_never_raises_even_with_corrupt_settings_or_missing_params():
     s = AppSettings()
     s.bot_texts = {"fa": {"pay.left": "{minutes} {gone}", "order.head": 123}, "en": "oops"}
-    assert shop_texts.render(s, "pay.left", minutes=3) == "⏳ تا 3 دقیقه‌ی دیگه موجودی برات رزرو شده."  # override معیوب → پیش‌فرض
+    assert shop_texts.render(s, "pay.left", minutes=3) == "⏳ تا 3 دقیقه‌ی دیگه موجودی براتون رزرو شده."  # override معیوب → پیش‌فرض
     assert shop_texts.render(s, "order.head", order_id=1) == "سفارش #1"
     assert shop_texts.render(s, "pay.left") == shop_texts.default("pay.left")  # پارامترِ گم‌شده: قالبِ خام، بدونِ exception
     assert shop_texts.render(s, "does.not.exist") == "does.not.exist"

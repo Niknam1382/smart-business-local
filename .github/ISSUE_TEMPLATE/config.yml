@@ -1,0 +1,7 @@
+# Discussions فقط وقتی کار می‌کند که مالک در تنظیماتِ مخزن روشنش کرده باشد (docs/LAUNCH.md، قدمِ ۵).
+# اگر روشن نباشد این لینک فقط ۴۰۴ می‌دهد؛ هیچ خطایِ دیگری نمی‌سازد.
+blank_issues_enabled: true
+contact_links:
+  - name: پرسش و گفتگو | Questions and discussion
+    url: https://github.com/niknam1382/smart-business-local/discussions
+    about: "برایِ «چطور کار می‌کنه؟» و «کدوم مدل برایِ سیستمِ من خوبه؟» اینجا بپرس، نه در issue. | Ask how-to questions and model advice here, not as an issue."

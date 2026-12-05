@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import base64
 import getpass
+import os
 import sys
 import urllib.error
 import urllib.request
@@ -100,7 +101,9 @@ def main(argv=None) -> int:
     parser.add_argument("--sums-file", type=Path, help="به‌جای دانلود از GitHub، این فایلِ SHA256SUMS.txt رو امضا کن")
     args = parser.parse_args(argv)
     try:
-        key = load_private_key(args.key, getpass.getpass("رمزِ کلید: ") if args.passphrase else "")
+        # در CI رمز از متغیرِ محیطیِ UPDATE_SIGNING_PASSPHRASE می‌آید (پرسشِ تعاملی آنجا ممکن نیست)
+        env_passphrase = os.environ.get("UPDATE_SIGNING_PASSPHRASE", "")
+        key = load_private_key(args.key, env_passphrase or (getpass.getpass("رمزِ کلید: ") if args.passphrase else ""))
         warning = check_key_matches_branding(key)
         sums = args.sums_file.read_bytes() if args.sums_file else download_sums(args.repo, args.tag)
         if not parse_sha256sums(sums.decode("utf-8", errors="replace")):

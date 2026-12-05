@@ -4,7 +4,7 @@
 
 بله دیگر پیام‌رسانِ ربات نیست (نسخه‌ی ۱.۰.۰): فقط درگاهِ پرداختِ «بله‌پی» است و
 اعتبارنامه‌هایش در کارت «تنظیمات پرداخت» (صفحه‌ی سفارش‌ها) وارد می‌شه. اگر بله‌پی
-روشن باشد ولی هنوز کامل نشده باشد، همین‌جا یک راهنمایِ کوتاه نشون داده می‌شه.
+روشن باشه ولی هنوز کامل نشده باشه، همین‌جا یک راهنمایِ کوتاه نشون داده می‌شه.
 
 اصول:
 - هر تغییر (توکن، فعال/غیرفعال، پروکسی) فوراً رمزنگاری و ذخیره می‌شه. اگه
@@ -48,8 +48,14 @@ from app.core.proxy_pool import (
 )
 from app.i18n import STRINGS, t
 from app.screens.common import StatusChip, card, page_header, run_on_ui, section_header
+from app.screens import ai_mode_banners
 from app.screens.live import LiveRefresher
 from app.screens.common import fit_width
+import logging
+from types import SimpleNamespace
+
+logger = logging.getLogger(__name__)
+
 
 PLATFORMS = ("telegram", "bale")  # قلم ۲۴: بله هم پیام‌رسانِ ربات است، هم (جدا از این) درگاهِ پرداخت
 _ICONS = {"telegram": ft.Icons.SEND_ROUNDED, "bale": ft.Icons.CHAT_BUBBLE_ROUNDED}
@@ -69,7 +75,12 @@ def error_text(platform: str, status: AdapterStatus, lang: str) -> str:
     return status.error or ""
 
 
-def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple[ft.Control, Callable[[], None]]:
+def _build_part1(ctx):
+    lang = ctx.lang
+    manager = ctx.manager
+    page = ctx.page
+    save_callback = ctx.save_callback
+    settings = ctx.settings
     ui = {
         "busy": None,  # None | "starting" | "stopping"
         "needs_restart": False,
@@ -77,15 +88,19 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple[f
         "testing": {p: False for p in PLATFORMS},
         "test": {p: None for p in PLATFORMS},  # (متن، رنگ)
     }
+    ctx.ui = ui
     last = {"snap": None}
+    ctx.last = last
 
     # ------------------------------------------------------------ توکن/پروکسی
     def get_token(platform: str = "telegram") -> str:
         return getattr(settings, _FIELDS[platform]["get"])()
+    ctx.get_token = get_token
 
     def mark_dirty() -> None:
         if manager.is_running():
             ui["needs_restart"] = True
+    ctx.mark_dirty = mark_dirty
 
     token_fields = {
         p: ft.TextField(
@@ -102,6 +117,7 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple[f
         )
         for p in PLATFORMS
     }
+    ctx.token_fields = token_fields
     proxy_field = ft.TextField(
         key="telegram_proxy",
         label=t("bots.proxy.label", lang),
@@ -113,8 +129,11 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple[f
         text_align=ft.TextAlign.LEFT,
         border_radius=10,
     )
+    ctx.proxy_field = proxy_field
     proxy_status = ft.Text("", key="proxy_status", size=12, color=theme.text_secondary(page))
+    ctx.proxy_status = proxy_status
     proxy_rank_result = ft.Text("", key="proxy_rank_result", size=12)
+    ctx.proxy_rank_result = proxy_rank_result
 
     def refresh_proxy_status() -> None:
         """خلاصه‌ی زنده‌ی فیلد: چندتا پروکسیِ معتبر + اولین خطاها (با پیامِ فارسیِ روشن)."""
@@ -133,6 +152,7 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple[f
                 message += t("bots.proxy.summary_errors", lang, n=len(parsed.errors), detail=detail)
             proxy_status.value = message
             proxy_status.color = theme.DANGER if (parsed.errors and not parsed.urls) else theme.text_secondary(page)
+    ctx.refresh_proxy_status = refresh_proxy_status
 
     refresh_proxy_status()
 
@@ -156,11 +176,15 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple[f
         fa, en = _SUB[key]
         text = en if lang == "en" else fa
         return text.format(**kw) if kw else text
+    ctx.SB = SB
 
     sub_url = ft.TextField(key="proxy_sub_url", label=SB("url"), value=settings.get_telegram_proxy_sub_url(), password=True, can_reveal_password=True,
                            text_align=ft.TextAlign.LEFT, border_radius=10)
+    ctx.sub_url = sub_url
     sub_hours = ft.TextField(key="proxy_sub_hours", label=SB("hours"), value=str(settings.telegram_proxy_sub_hours), border_radius=10, width=fit_width(page, 300))
+    ctx.sub_hours = sub_hours
     sub_status = ft.Text("", key="proxy_sub_status", size=12, color=theme.text_secondary(page))
+    ctx.sub_status = sub_status
     proxy_info = ft.Text("", key="proxy_info", size=12, color=theme.text_secondary(page))
 
     def refresh_sub_status(extra: str = "") -> None:
@@ -181,6 +205,7 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple[f
             lines.append("⚠️ " + SB("restart"))
         sub_status.value = "\n".join(lines)
         proxy_info.value = ""
+    ctx.refresh_sub_status = refresh_sub_status
 
     def save_sub(e=None) -> None:
         url = (sub_url.value or "").strip()
@@ -214,6 +239,22 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple[f
 
     sub_url.on_blur = sub_hours.on_blur = save_sub
     sub_now_button = ft.OutlinedButton(key="proxy_sub_now", content=SB("now"), icon=ft.Icons.REFRESH_ROUNDED, on_click=refresh_sub_now)
+    ctx.sub_now_button = sub_now_button
+
+
+def _build_part2(ctx):
+    get_token = ctx.get_token
+    lang = ctx.lang
+    mark_dirty = ctx.mark_dirty
+    page = ctx.page
+    proxy_field = ctx.proxy_field
+    proxy_rank_result = ctx.proxy_rank_result
+    refresh_proxy_status = ctx.refresh_proxy_status
+    refresh_sub_status = ctx.refresh_sub_status
+    save_callback = ctx.save_callback
+    settings = ctx.settings
+    token_fields = ctx.token_fields
+    ui = ctx.ui
     refresh_sub_status()
 
     def save_token(platform: str) -> None:
@@ -224,7 +265,8 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple[f
         save_callback()
         mark_dirty()
         ui["test"][platform] = None
-        render()
+        ctx.render()
+    ctx.save_token = save_token
 
     def save_proxy() -> None:
         new = (proxy_field.value or "").strip()
@@ -235,7 +277,8 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple[f
         save_callback()
         mark_dirty()
         ui["test"]["telegram"] = None
-        render()
+        ctx.render()
+    ctx.save_proxy = save_proxy
 
     for p in PLATFORMS:
         token_fields[p].on_blur = lambda e, p=p: save_token(p)
@@ -274,6 +317,7 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple[f
             try:
                 results = asyncio.run(probe_bare_candidates(valid))
             except Exception:  # noqa: BLE001
+                logger.debug("خطایِ نادیده‌گرفته‌شده در worker", exc_info=True)
                 results = {}
             ranked = sorted(results.items(), key=lambda kv: (kv[1] is None, kv[1] if kv[1] is not None else 0.0))
             alive = sum(1 for _, ms in ranked if ms is not None)
@@ -306,19 +350,20 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple[f
         icon=ft.Icons.SPEED_ROUNDED,
         on_click=on_rank_proxies,
     )
+    ctx.rank_button = rank_button
 
     # ---------------------------------------------------------- فعال/غیرفعال
     def on_enabled(platform: str, value: bool) -> None:
         setattr(settings, _FIELDS[platform]["enabled"], bool(value))
         save_callback()
         mark_dirty()
-        render()
+        ctx.render()
 
     def on_ai(platform: str, value: bool) -> None:
         """قلم ۲۴: هوش مصنوعیِ هر پیام‌رسان مستقل از پیام‌رسانِ دیگر (و مستقل از درگاه) خاموش می‌شه."""
         setattr(settings, _FIELDS[platform]["ai"], bool(value))
         save_callback()
-        render()
+        ctx.render()
 
     enabled_switches = {
         p: ft.Switch(
@@ -330,6 +375,7 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple[f
         )
         for p in PLATFORMS
     }
+    ctx.enabled_switches = enabled_switches
     ai_switches = {
         p: ft.Switch(
             key=f"{p}_ai",
@@ -340,18 +386,32 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple[f
         )
         for p in PLATFORMS
     }
+    ctx.ai_switches = ai_switches
+
+
+def _build_part3(ctx):
+    lang = ctx.lang
+    manager = ctx.manager
+    page = ctx.page
+    proxy_field = ctx.proxy_field
+    save_callback = ctx.save_callback
+    save_proxy = ctx.save_proxy
+    save_token = ctx.save_token
+    settings = ctx.settings
+    token_fields = ctx.token_fields
+    ui = ctx.ui
 
     # -------------------------------------------------------------- تست اتصال
     def on_test(platform: str) -> None:
         token = (token_fields[platform].value or "").strip()
         if not token:
             ui["test"][platform] = (t("bots.token_empty", lang), theme.DANGER)
-            render()
+            ctx.render()
             return
         proxy = (proxy_field.value or "").strip() if platform == "telegram" else ""
         ui["testing"][platform] = True
         ui["test"][platform] = (t("bots.testing", lang), theme.text_secondary(page))
-        render()
+        ctx.render()
 
         def worker() -> None:
             from app.core import telegram_adapter  # دیر-import: aiogram را فقط وقتی کاربر «تست» می‌زند بار می‌کنیم
@@ -365,6 +425,7 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple[f
                 else:
                     result = asyncio.run(telegram_adapter.check_token(token, single, **extra))
             except Exception as exc:  # noqa: BLE001
+                logger.debug("خطایِ نادیده‌گرفته‌شده در worker", exc_info=True)
                 result = AdapterStatus(state=STATE_ERROR, error=str(exc)[:200], error_code=ERR_UNEXPECTED)
             def paint() -> None:  # نقاشی فقط روی حلقه‌ی رابط (۱٫۲٫۲)
                 ui["testing"][platform] = False
@@ -379,7 +440,7 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple[f
                     )
                 else:
                     ui["test"][platform] = ("✗ " + error_text(platform, result, lang), theme.DANGER)
-                render()
+                ctx.render()
 
             run_on_ui(page, paint)
 
@@ -396,9 +457,13 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple[f
         )
         for p in PLATFORMS
     }
+    ctx.test_buttons = test_buttons
     test_results = {p: ft.Text("", size=13, expand=True) for p in PLATFORMS}
+    ctx.test_results = test_results
     chips = {p: StatusChip(t("bots.status.stopped", lang), theme.text_secondary(page)) for p in PLATFORMS}
+    ctx.chips = chips
     platform_errors = {p: ft.Text("", size=12, color=theme.DANGER, visible=False) for p in PLATFORMS}
+    ctx.platform_errors = platform_errors
 
     # ------------------------------------------------------ روشن/خاموش‌کردن
     def on_run(e=None) -> None:
@@ -414,11 +479,11 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple[f
             action = "start"
         else:
             ui["run_error"] = t("bots.run.no_token", lang)
-            render()
+            ctx.render()
             return
         ui["busy"] = "stopping" if action == "stop" else "starting"
         ui["run_error"] = ""
-        render()
+        ctx.render()
 
         def worker() -> None:
             error = None
@@ -432,6 +497,7 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple[f
             except BotManagerError as exc:
                 error = str(exc)
             except Exception as exc:  # noqa: BLE001
+                logger.debug("خطایِ نادیده‌گرفته‌شده در worker", exc_info=True)
                 error = str(exc)[:200]
 
             def paint() -> None:  # نقاشی فقط روی حلقه‌ی رابط (۱٫۲٫۲)
@@ -440,13 +506,14 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple[f
                 else:
                     ui["run_error"] = error
                 ui["busy"] = None
-                render()
+                ctx.render()
 
             run_on_ui(page, paint)
 
         page.run_thread(worker)
 
     run_status_text = ft.Text("", size=14, weight=ft.FontWeight.W_500)
+    ctx.run_status_text = run_status_text
     run_button = ft.Button(
         key="run_button",
         content=t("bots.run.start", lang),
@@ -455,16 +522,20 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple[f
         color="#FFFFFF",
         on_click=on_run,
     )
+    ctx.run_button = run_button
     restart_note = ft.Text(
         t("bots.run.needs_restart", lang), size=12, color=theme.ACCENT_DARK, visible=False
     )
+    ctx.restart_note = restart_note
     run_error_text = ft.Text("", size=12, color=theme.DANGER, visible=False)
+    ctx.run_error_text = run_error_text
     # ۱٫۲٫۲: مدلِ زیرِ ۱ میلیارد پارامتر برایِ جواب‌دادن به مشتری کافی نیست؛ پیش از روشن‌کردنِ ربات صریح بگو
     _entry = model_catalog.get_entry(getattr(settings, "model_id", "") or "")
     trial_model_note = ft.Text(
         t("bots.trial_model_warning", lang), key="trial_model_warning", size=12.5, color=theme.WARNING,
         visible=model_catalog.is_trial_only(_entry) and not settings.model_file_path,
     )
+    ctx.trial_model_note = trial_model_note
 
     def on_autostart(value: bool) -> None:
         settings.bot_autostart = bool(value)
@@ -477,6 +548,36 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple[f
         active_color=theme.SUCCESS,
         on_change=lambda e: on_autostart(e.control.value),
     )
+    ctx.autostart_switch = autostart_switch
+
+
+def _build_part4(ctx):
+    SB = ctx.SB
+    ai_switches = ctx.ai_switches
+    chips = ctx.chips
+    enabled_switches = ctx.enabled_switches
+    lang = ctx.lang
+    last = ctx.last
+    manager = ctx.manager
+    page = ctx.page
+    platform_errors = ctx.platform_errors
+    proxy_field = ctx.proxy_field
+    proxy_rank_result = ctx.proxy_rank_result
+    proxy_status = ctx.proxy_status
+    rank_button = ctx.rank_button
+    restart_note = ctx.restart_note
+    run_button = ctx.run_button
+    run_error_text = ctx.run_error_text
+    run_status_text = ctx.run_status_text
+    settings = ctx.settings
+    sub_hours = ctx.sub_hours
+    sub_now_button = ctx.sub_now_button
+    sub_status = ctx.sub_status
+    sub_url = ctx.sub_url
+    test_buttons = ctx.test_buttons
+    test_results = ctx.test_results
+    token_fields = ctx.token_fields
+    ui = ctx.ui
 
     # -------------------------------------------------------------- رندر زنده
     def snapshot() -> tuple:
@@ -543,10 +644,12 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple[f
 
         if update:
             page.update()
+    ctx.render = render
 
     def tick() -> None:
         if snapshot() != last["snap"]:
             render()
+    ctx.tick = tick
 
     # ------------------------------------------------------------ چیدمان صفحه
     def platform_card(platform: str) -> ft.Control:
@@ -595,6 +698,7 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple[f
             platform_errors[platform],
         ]
         return card(page, ft.Column(spacing=12, controls=controls))
+    ctx.platform_card = platform_card
 
     # ------------------- بله‌پی: فقط راهنما (اعتبارنامه‌هایش صفحه‌یِ پرداخت است) ----
     bale_pay_needed = settings.bale_pay_enabled and not settings.bale_pay_configured()
@@ -614,9 +718,29 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple[f
             ],
         ),
     )
+    ctx.bale_pay_note = bale_pay_note
 
     # -------------------------------------------------------------- حافظه
     _HISTORY_OPTIONS = ["5", "10", "20", "40", "80"]
+    ctx._HISTORY_OPTIONS = _HISTORY_OPTIONS
+
+
+def _build_part5(ctx):
+    _HISTORY_OPTIONS = ctx._HISTORY_OPTIONS
+    autostart_switch = ctx.autostart_switch
+    bale_pay_note = ctx.bale_pay_note
+    lang = ctx.lang
+    page = ctx.page
+    platform_card = ctx.platform_card
+    render = ctx.render
+    restart_note = ctx.restart_note
+    run_button = ctx.run_button
+    run_error_text = ctx.run_error_text
+    run_status_text = ctx.run_status_text
+    save_callback = ctx.save_callback
+    settings = ctx.settings
+    tick = ctx.tick
+    trial_model_note = ctx.trial_model_note
     _EXPIRE_OPTIONS = [
         ("0", "bots.memory.expire_never"),
         ("1", "bots.memory.expire_1h"),
@@ -687,7 +811,10 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple[f
 
     render(update=False)
     refresher = LiveRefresher(page, tick, interval=1.5)
+    ctx.refresher = refresher
     refresher.start()
+
+    simple_banner = ai_mode_banners.simple_mode_banner(page, lang, settings, save_callback, interactive=True)  # B2
 
     control = ft.Container(
         expand=True,
@@ -698,6 +825,8 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple[f
             spacing=18,
             controls=[
                 page_header(page, ft.Icons.LINK_ROUNDED, t("bots.title", lang), t("bots.subtitle", lang)),
+                ai_mode_banners.always_on_banner(page, lang),  # B4
+                *([simple_banner] if simple_banner is not None else []),
                 run_card,
                 *[platform_card(p) for p in PLATFORMS],
                 bale_pay_note,
@@ -705,4 +834,16 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple[f
             ],
         ),
     )
+    ctx.control = control
+
+
+def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple[ft.Control, Callable[[], None]]:
+    ctx = SimpleNamespace(lang=lang, manager=manager, page=page, save_callback=save_callback, settings=settings)
+    _build_part1(ctx)
+    _build_part2(ctx)
+    _build_part3(ctx)
+    _build_part4(ctx)
+    _build_part5(ctx)
+    control = ctx.control
+    refresher = ctx.refresher
     return control, refresher.stop

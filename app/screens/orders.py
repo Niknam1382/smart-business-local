@@ -1,11 +1,11 @@
 """صفحه‌ی «سفارش‌ها» (فقط حالت فروشگاه) — دیدن سفارش‌ها، رسیدهایِ کارت‌به‌کارت و
 تایید/رد سفارش‌های پرداخت‌شده.
 
-بخش «منتظرِ بررسیِ شما» بالای لیست، سفارش‌های «پرداخت‌شده» را از تازه به قدیم
-نشان می‌دهد: همان‌هایی که مشتری پرداخت را اعلام کرده (کارت‌به‌کارت) یا درگاه
-پرداختشان را تأیید کرده و هنوز تأییدِ نهاییِ تو لازم است.
-**تأییدِ کارت‌به‌کارت همیشه دستی است** — این صفحه هیچ‌وقت چیزی را خودکار تأیید
-نمی‌کند؛ فقط رسید (متن یا عکس)، کدِ رهگیری و نظرِ برنامه دربارهٔ مبلغ را نشان می‌دهد.
+بخش «منتظرِ بررسیِ شما» بالای لیست، سفارش‌های «پرداخت‌شده» رو از تازه به قدیم
+نشان می‌ده: همان‌هایی که مشتری پرداخت رو اعلام کرده (کارت‌به‌کارت) یا درگاه
+پرداختشان رو تأیید کرده و هنوز تأییدِ نهاییِ تو لازم است.
+**تأییدِ کارت‌به‌کارت همیشه دستی است** — این صفحه هیچ‌وقت چیزی رو خودکار تأیید
+نمی‌کنه؛ فقط رسید (متن یا عکس)، کدِ رهگیری و نظرِ برنامه دربارهٔ مبلغ رو نشان می‌ده.
 """
 
 from __future__ import annotations
@@ -45,6 +45,7 @@ from app.core.orders import (
 from app.i18n import t
 from app.screens import owner_settings, payment_settings
 from app.screens.common import card, get_or_create_file_picker, open_folder, page_header, run_on_ui, screen_frame
+from types import SimpleNamespace
 
 logger = logging.getLogger(__name__)
 
@@ -123,7 +124,7 @@ _S = {
     # ---- «میزِ سفارش» (قلم ۵): پیام/فایل/کد رهگیری/تحویل + بستنِ سفارش ----
     "desk.head": ("🗂 میزِ سفارش — پیام، فایل و بستن", "🗂 Order desk — message, file, close"),
     "desk.target": ("فرستادن برایِ همین مشتری: {platform} · {chat_id}", "Sends go to this customer: {platform} · {chat_id}"),
-    "desk.msg_label": ("متنِ پیام — همان متن، کپشنِ فایل هم می‌شود", "Message text — the same field is used as the file caption"),
+    "desk.msg_label": ("متنِ پیام — همان متن، کپشنِ فایل هم می‌شه", "Message text — the same field is used as the file caption"),
     "desk.send": ("📤 پیام به مشتری", "📤 Message the customer"),
     "desk.file": ("📎 ارسال فایل", "📎 Send a file"),
     "desk.pick_title": ("فایلی برایِ فرستادن به این مشتری انتخاب کن", "Pick a file to send this customer"),
@@ -134,39 +135,39 @@ _S = {
     "desk.file_sent": ("✅ فایلِ «{name}» با کپشنِ {caption} برای مشتریِ سفارش #{id} رفت.", "✅ “{name}” (caption: {caption}) was sent for order #{id}."),
     "desk.file_sent_plain": ("✅ فایلِ «{name}» برای مشتریِ سفارش #{id} رفت.", "✅ “{name}” was sent for order #{id}."),
     "desk.file_failed": ("⚠️ فایل نرفت: {reason}", "⚠️ The file was not sent: {reason}"),
-    "desk.empty": ("اول متنِ پیام را بنویس.", "Write the message first."),
+    "desk.empty": ("اول متنِ پیام رو بنویس.", "Write the message first."),
     "desk.no_bot": (
         "⚠️ ربات روشن/وصل نیست؛ هیچ چیزی برای مشتری نرفته است. اول از صفحه‌ی «ربات‌ها» روشنش کن.",
         "⚠️ The bot is not running, so nothing was sent. Turn it on from the “Bots” screen first.",
     ),
     "desk.caption_long": (
-        "کپشنِ فایل بیشتر از {n} نویسه است؛ کوتاه‌اش کن (پیامِ طولانی را جدا بفرست).",
+        "کپشنِ فایل بیشتر از {n} نویسه است؛ کوتاه‌اش کن (پیامِ طولانی رو جدا بفرست).",
         "The caption is longer than {n} characters — shorten it (send long text separately).",
     ),
     "desk.file_missing": ("فایلِ انتخاب‌شده پیدا نشد یا خوانده نشد.", "The picked file was not found or could not be read."),
-    "desk.file_type": ("این نوعِ فایل فرستاده نمی‌شود. مجاز: {types}", "That file type is not sent. Allowed: {types}"),
+    "desk.file_type": ("این نوعِ فایل فرستاده نمی‌شه. مجاز: {types}", "That file type is not sent. Allowed: {types}"),
     "desk.file_big": ("حجمِ فایل بیشتر از {mb} مگابایت است؛ خلاصه‌اش کن یا لینک بفرست.", "The file is above {mb} MB — compress it or send a link."),
     "desk.no_tracking": (
-        "برایِ این سفارش کد رهگیری ثبت نشده؛ اول در «وضعیتِ ارسال» کد را بنویس و ذخیره کن.",
+        "برایِ این سفارش کد رهگیری ثبت نشده؛ اول در «وضعیتِ ارسال» کد رو بنویس و ذخیره کن.",
         "This order has no tracking code yet — write and save one under “Fulfilment” first.",
     ),
     "desk.gone": ("این سفارش دیگه وجود نداره.", "This order no longer exists."),
     "desk.close": ("🔒 بستنِ سفارش", "🔒 Close the order"),
     "desk.close_sure": ("✅ مطمئنم؛ ببند", "✅ Yes, close it"),
     "desk.close_arm": (
-        "اگر یک بارِ دیگر بزنی، سفارش بسته می‌شود و از فهرستِ کاری بیرون می‌رود. پول و موجودی دست نمی‌خورد.",
+        "اگر یک بارِ دیگر بزنی، سفارش بسته می‌شه و از فهرستِ کاری بیرون می‌ره. پول و موجودی دست نمی‌خورد.",
         "One more click closes the order and drops it from your working list. Money and stock are untouched.",
     ),
     "desk.close_hint": (
-        "بستن یعنی پیام‌ها و ارسالِ این مشتری تمام شده؛ هیچ داده‌ای پاک نمی‌شود و سفارش فقط به "
-        "فیلترِ «سفارش‌های بسته‌شده» می‌رود.",
+        "بستن یعنی پیام‌ها و ارسالِ این مشتری تمام شده؛ هیچ داده‌ای پاک نمی‌شه و سفارش فقط به "
+        "فیلترِ «سفارش‌های بسته‌شده» می‌ره.",
         "Closing means the messaging and delivery for this customer are done; nothing is deleted — the order only "
         "moves to the “Closed orders” filter.",
     ),
     "desk.closed": ("✅ سفارش #{id} بسته شد و از فهرستِ کاری بیرون رفت.", "✅ Order #{id} was closed and left your working list."),
     "desk.close_failed": ("بستنِ سفارش انجام نشد: ", "Could not close the order: "),
     "desk.closed_readonly": (
-        "🔒 این سفارش بسته شده است و این‌جا فقط خواندنی نمایش داده می‌شود. بستن هیچ راهِ بازکردنِ خودکار "
+        "🔒 این سفارش بسته شده است و این‌جا فقط خواندنی نمایش داده می‌شه. بستن هیچ راهِ بازکردنِ خودکار "
         "ندارد (از «بسته‌شده» هیچ حرکتِ مجازی تعریف نشده، چون پول و موجودی نباید دوباره باز شود)؛ اگر "
         "کاری باقی مانده، در «گفتگوها» به همان مشتری پیام بده یا سفارشِ تازه‌ای ثبت کن.",
         "🔒 This order is closed and is shown read-only here. Closing has no automatic way back (nothing is a valid "
@@ -192,7 +193,7 @@ def _status_label(status: str, lang: str) -> str:
 
 
 def _file_problem(path: str, lang: str) -> str:
-    """چرا این فایل را *نمی‌فرستیم*؟ ``""`` یعنی سالم است.
+    """چرا این فایل رو *نمی‌فرستیم*؟ ``""`` یعنی سالم است.
 
     همان قراردادِ ``broadcast.store_photo`` (پوندِ مجاز + سقفِ حجم + خواندنِ فایل) — قبل ازِ هر
     تماسِ شبکه، تا «فایلِ بی‌اعتبار» هرگز به‌عنوانِ ارسال‌شده ثبت نشود."""
@@ -239,7 +240,7 @@ def _format_price(amount: int, lang: str) -> str:
 
 def _receipt_verdict(page: ft.Page, order: Order, receipt: dict, lang: str) -> tuple[str, str, ft.FontWeight]:
     """نظرِ برنامه دربارهٔ مبلغِ رسید + رنگش. این فقط راهنمایِ چشمیِ مالک است، نه داورِ
-    نهایی: ``amount_mismatch`` هرگز سفارش را رد نمی‌کند و ``amount_ok`` هم تأیید نمی‌کند."""
+    نهایی: ``amount_mismatch`` هرگز سفارش رو رد نمی‌کنه و ``amount_ok`` هم تأیید نمی‌کنه."""
     state = receipt.get("match_state") or "none"
     amount = int(receipt.get("amount_irr") or 0)
     total = int(order.total_irr or 0)
@@ -263,21 +264,26 @@ def _has_mismatch(receipts: list) -> bool:
     return any((r.get("match_state") or "none") == "amount_mismatch" for r in receipts)
 
 
-def build(
-    page: ft.Page, lang: str, order_store: OrderStore, manager=None, settings=None, save_callback=None
-) -> ft.Control:
-    """``manager`` (BotManager) اختیاریه: بدونش تایید سفارش فقط توی دیتابیس ثبت
-    می‌شه و پیامی برای مشتری نمی‌ره. ``settings``/``save_callback`` هم اختیاری‌ان:
-    اگه داده بشن، کارت «تنظیمات پرداخت» بالای صفحه نشون داده می‌شه."""
+def _build_part1(ctx):
+    lang = ctx.lang
+    manager = ctx.manager
+    order_store = ctx.order_store
+    page = ctx.page
+    settings = ctx.settings
     ui = {"filter": "", "error": "", "notice": "", "armed": None}
+    ctx.ui = ui
     list_column = ft.Column(spacing=12)
+    ctx.list_column = list_column
     error_text = ft.Text("", key="orders_error", size=12, color=theme.DANGER, visible=False)
+    ctx.error_text = error_text
     notice_text = ft.Text("", key="orders_notice", size=12, color=theme.SUCCESS, visible=False)
+    ctx.notice_text = notice_text
     desk_fields: dict = {}  # order_id -> فیلدِ متنِ «میزِ سفارش» (برایِ خالی‌کردن بعد از ارسالِ موفق)
+    ctx.desk_fields = desk_fields
 
     def show_status() -> None:
-        """نتیجه‌ی یک کارِ فقط-شبکه‌ای را نشان بده، **بدونِ بازسازیِ لیست** — متنِ تایپ‌شده‌ی
-        ادمین نباید به‌خاطرِ یک ارسالِ ناموفق پاک بشه (برعکسِ render_list که کارت‌ها را از نو می‌سازد)."""
+        """نتیجه‌ی یک کارِ فقط-شبکه‌ای رو نشان بده، **بدونِ بازسازیِ لیست** — متنِ تایپ‌شده‌ی
+        ادمین نباید به‌خاطرِ یک ارسالِ ناموفق پاک بشه (برعکسِ render_list که کارت‌ها رو از نو می‌سازد)."""
         error_text.value, error_text.visible = ui["error"], bool(ui["error"])
         notice_text.value, notice_text.visible = ui["notice"], bool(ui["notice"])
 
@@ -285,6 +291,7 @@ def build(
         ui["error"], ui["notice"] = error, notice
         show_status()
         page.update()
+    ctx.say = say
 
     def notify_customer(order: Order, kind: str = "confirm") -> None:
         """بعد از تایید/ردِ موفق، پیام رو به پلتفرم/چتِ واقعیِ سفارش می‌فرسته. تغییرِ وضعیت توی
@@ -303,23 +310,34 @@ def build(
 
     def handle_confirm(order_id: int) -> None:
         ui["notice"] = ""
+        # E1: اگر آخرین رسید با مبلغِ سفارش نمی‌خواند، کلیکِ اول فقط هشدارِ قرمز می‌دهد؛ تأیید با کلیکِ دومِ همان سفارش
+        last = (order_store.receipts_for(order_id, limit=1) or [{}])[0]
+        if last.get("match_state") == "amount_mismatch" and ui.get("mismatch_ack") != order_id:
+            current = order_store.get(order_id)
+            ui["mismatch_ack"] = order_id
+            ui["error"] = t("orders.confirm_mismatch", lang, id=order_id, receipt=f"{int(last.get('amount_irr') or 0):,}", total=f"{int(getattr(current, 'total_irr', 0) or 0):,}")
+            ctx.render_list()
+            page.update()
+            return
+        ui["mismatch_ack"] = None
         try:
             order_store.confirm(order_id, by="app")  # N11: چه کسی تأیید کرد
             order = order_store.get(order_id)
             ui["error"] = ""
         except OrderError as exc:
             ui["error"] = t("orders.confirm_error_prefix", lang) + str(exc)
-            render_list()
+            ctx.render_list()
             page.update()
             return
-        render_list()
+        ctx.render_list()
         page.update()
         # ارسال شبکه‌ای روی ترد جدا، تا UI فریز نشه (و یه ارسال کند/قطع، دکمه‌ها رو قفل نکنه)
         def send_then_paint() -> None:
             notify_customer(order)  # شبکه: روی تردِ پس‌زمینه
-            run_on_ui(page, lambda: (render_list(), page.update()))  # نقاشی: روی حلقه‌ی رابط (۱٫۲٫۱)
+            run_on_ui(page, lambda: (ctx.render_list(), page.update()))  # نقاشی: روی حلقه‌ی رابط (۱٫۲٫۱)
 
         page.run_thread(send_then_paint)
+    ctx.handle_confirm = handle_confirm
 
     def handle_reject(order_id: int) -> None:
         ui["notice"] = ""
@@ -329,20 +347,21 @@ def build(
             ui["error"] = ""
         except OrderError as exc:
             ui["error"] = str(exc)
-            render_list()
+            ctx.render_list()
             page.update()
             return
-        render_list()
+        ctx.render_list()
         page.update()
         def reject_then_paint() -> None:
             notify_customer(order, "reject")  # شبکه: روی تردِ پس‌زمینه
-            run_on_ui(page, lambda: (render_list(), page.update()))  # نقاشی: روی حلقه‌ی رابط (۱٫۲٫۲)
+            run_on_ui(page, lambda: (ctx.render_list(), page.update()))  # نقاشی: روی حلقه‌ی رابط (۱٫۲٫۲)
 
         page.run_thread(reject_then_paint)
+    ctx.handle_reject = handle_reject
 
     def notify_shipment(order: Order) -> None:
         """اعلانِ «ارسال شد» دقیقاً مثلِ تایید: وضعیت در دیتابیس *قبلاً* ثبت شده؛ شکستِ ارسال
-        فقط به مالک هشدار می‌دهد و چیزی را پس نمی‌گیرد. رباتِ خاموش = بی‌صدا رد می‌شیم."""
+        فقط به مالک هشدار می‌ده و چیزی رو پس نمی‌گیره. رباتِ خاموش = بی‌صدا رد می‌شیم."""
         if manager is None:
             return
         try:
@@ -353,7 +372,7 @@ def build(
 
     def apply_fulfillment(order_id: int, state: str, tracking: str) -> None:
         """فقط وضعیتِ فیزیکیِ سفارش عوض می‌شه — هیچ منطقِ پولی اینجا نیست. پیامِ «ارسال شد»
-        فقط برایِ گذارِ *اول* به «shipped» می‌ره (اصلاحِ کد رهگیری، مشتری را دوباره بمباران نمی‌کند)."""
+        فقط برایِ گذارِ *اول* به «shipped» می‌ره (اصلاحِ کد رهگیری، مشتری رو دوباره بمباران نمی‌کنه)."""
         previous = order_store.get(order_id)
         previous_state = previous.fulfillment if previous is not None else ""
         ui["notice"] = ""
@@ -363,19 +382,30 @@ def build(
             ui["notice"] = _s("fulfill.saved", lang, id=order.id)
         except OrderError as exc:
             ui["error"] = _s("fulfill.error", lang) + str(exc)
-            render_list()
+            ctx.render_list()
             page.update()
             return
-        render_list()
+        ctx.render_list()
         page.update()
         should_notify = (bool(state) and state != previous_state and settings is not None
                          and bool(getattr(settings, "notify_on_fulfillment", True)))
         if should_notify:
             def ship_then_paint() -> None:
                 notify_shipment(order)  # شبکه: روی تردِ پس‌زمینه
-                run_on_ui(page, lambda: (render_list(), page.update()))  # نقاشی: روی حلقه‌ی رابط (۱٫۲٫۲)
+                run_on_ui(page, lambda: (ctx.render_list(), page.update()))  # نقاشی: روی حلقه‌ی رابط (۱٫۲٫۲)
 
             page.run_thread(ship_then_paint)
+    ctx.apply_fulfillment = apply_fulfillment
+
+
+def _build_part2(ctx):
+    apply_fulfillment = ctx.apply_fulfillment
+    desk_fields = ctx.desk_fields
+    lang = ctx.lang
+    manager = ctx.manager
+    order_store = ctx.order_store
+    page = ctx.page
+    say = ctx.say
 
     def fulfillment_block(order: Order) -> ft.Control:
         """کارتِ «ارسال» روی سفارشِ تأییدشده: دکمه‌های رو‌به‌جلو + فیلدِ کد رهگیری + خطِ وضعیت."""
@@ -440,12 +470,14 @@ def build(
                 ],
             ),
         )
+    ctx.fulfillment_block = fulfillment_block
 
     # ------------------------------------------------- «میزِ سفارش» (قلم ۵: پیام، فایل، بستن)
     def _can_send(attr: str) -> bool:
-        """ربات/اتصال‌ها باید باشد و *هم* مسیرِ درستِ ارسال را داشته باشد (قلم ۵: متن و فایل
-        هر دو «سخت»ند — خطا می‌دهند، پس هیچ‌وقت چیزی را «رفته» حساب نمی‌کنیم مگر اینکه واقعاً برود)."""
+        """ربات/اتصال‌ها باید باشه و *هم* مسیرِ درستِ ارسال رو داشته باشه (قلم ۵: متن و فایل
+        هر دو «سخت»ند — خطا می‌دهند، پس هیچ‌وقت چیزی رو «رفته» حساب نمی‌کنیم مگر اینکه واقعاً برود)."""
         return manager is not None and callable(getattr(manager, attr, None))
+    ctx._can_send = _can_send
 
     def send_desk_text(order_id: int, raw: str) -> None:
         """پیامِ خصوصیِ ادمین به مشتریِ همین سفارش — از همان مسیرِ ``send_to_customer_sync``
@@ -484,10 +516,23 @@ def build(
             run_on_ui(page, paint)
 
         page.run_thread(work)
+    ctx.send_desk_text = send_desk_text
+
+
+def _build_part3(ctx):
+    _can_send = ctx._can_send
+    desk_fields = ctx.desk_fields
+    lang = ctx.lang
+    manager = ctx.manager
+    order_store = ctx.order_store
+    page = ctx.page
+    say = ctx.say
+    send_desk_text = ctx.send_desk_text
+    ui = ctx.ui
 
     def send_desk_file(order_id: int, path: str) -> None:
-        """فایل با همان مسیرِ سختِ فاکتور (``send_file_to_customer_sync``) می‌رود: اگر نرود،
-        ``BotManagerError`` فارسی بالا می‌آید و همین‌جا نمایش داده می‌شود — ثبت می‌شود که *نرفته*."""
+        """فایل با همان مسیرِ سختِ فاکتور (``send_file_to_customer_sync``) می‌ره: اگر نرود،
+        ``BotManagerError`` فارسی بالا میاد و همین‌جا نمایش داده می‌شه — ثبت می‌شه که *نرفته*."""
         order = order_store.get(order_id)
         if order is None:
             say(error=_s("desk.gone", lang))
@@ -533,7 +578,7 @@ def build(
 
     async def pick_desk_file(order_id: int) -> None:
         """دیالوگِ انتخاب فایلِ سیستم‌عامل (همان الگوی ``broadcast``/``products``): یک فایل، بدونِ
-        چندانتخابی. روی وب/تست دیالوگ نیست ⇒ ``FletUnsupportedPlatformException`` و هیچ چیزی فرستاده نمی‌شود."""
+        چندانتخابی. روی وب/تست دیالوگ نیست ⇒ ``FletUnsupportedPlatformException`` و هیچ چیزی فرستاده نمی‌شه."""
         if not _can_send("send_file_to_customer_sync"):
             say(error=_s("desk.no_bot", lang))
             return
@@ -547,10 +592,11 @@ def build(
             result = None
         if result:
             send_desk_file(order_id, result[0].path)
+    ctx.pick_desk_file = pick_desk_file
 
     def send_tracking_code(order_id: int) -> None:
         """اقدامِ سریع: کد رهگیریِ ثبت‌شده با همان متنِ همیشگیِ ربات (``ord.tracking`` — «🔎 کد رهگیری: …»)
-        برایِ مشتری می‌رود، نه با متنِ تازه‌نویس‌شده."""
+        برایِ مشتری می‌ره، نه با متنِ تازه‌نویس‌شده."""
         order = order_store.get(order_id)
         if order is None:
             say(error=_s("desk.gone", lang))
@@ -559,6 +605,7 @@ def build(
             say(error=_s("desk.no_tracking", lang))
             return
         send_desk_text(order_id, shop_texts.t("ord.tracking", code=order.tracking_code))
+    ctx.send_tracking_code = send_tracking_code
 
     def handle_close(order_id: int) -> None:
         try:
@@ -567,32 +614,46 @@ def build(
             ui["armed"] = None
             ui["error"] = _s("desk.close_failed", lang) + str(exc)
             ui["notice"] = ""
-            render_list()
+            ctx.render_list()
             page.update()
             return
         ui["armed"] = None
         ui["error"] = ""
         ui["notice"] = _s("desk.closed", lang, id=order_id)
-        render_list()
+        ctx.render_list()
         page.update()
 
     def handle_close_arm(order_id: int) -> None:
         """تأییدِ دو مرحله‌ای (همان الگوی ``ui["armed"]`` در admins/broadcast/customers): کلیکِ اول
-        فقط آماده می‌کند و متنِ دکمه عوض می‌شود؛ کلیکِ دوم می‌بندد."""
+        فقط آماده می‌کنه و متنِ دکمه عوض می‌شه؛ کلیکِ دوم می‌بندد."""
         if ui["armed"] != order_id:
             ui["armed"] = order_id
             ui["error"] = ""
             ui["notice"] = _s("desk.close_arm", lang)
-            render_list()
+            ctx.render_list()
             page.update()
             return
         handle_close(order_id)
+    ctx.handle_close_arm = handle_close_arm
+
+
+def _build_part4(ctx):
+    apply_fulfillment = ctx.apply_fulfillment
+    desk_fields = ctx.desk_fields
+    handle_close_arm = ctx.handle_close_arm
+    lang = ctx.lang
+    order_store = ctx.order_store
+    page = ctx.page
+    pick_desk_file = ctx.pick_desk_file
+    send_desk_text = ctx.send_desk_text
+    send_tracking_code = ctx.send_tracking_code
+    ui = ctx.ui
 
     def order_desk_block(order: Order) -> ft.Control:
         """بخشِ جداِ سفارشِ تأییدشده: پیام/فایل به همان مشتری، کد رهگیری، تحویل، و بستنِ سفارش.
 
-        روی هر کلیک فقط *خوانده* یا *ارسال* می‌شود؛ هیچ مبلغ و هیچ موجودی اینجا عوض نمی‌شود.
-        شکستِ ارسال (ربات خاموش، مشتری بلاک/دسترس‌ناپذیر) با دلیلِ فارسی نشان داده می‌شود."""
+        روی هر کلیک فقط *خوانده* یا *ارسال* می‌شه؛ هیچ مبلغ و هیچ موجودی اینجا عوض نمی‌شه.
+        شکستِ ارسال (ربات خاموش، مشتری بلاک/دسترس‌ناپذیر) با دلیلِ فارسی نشان داده می‌شه."""
         msg = ft.TextField(
             key=f"desk_msg_{order.id}", label=_s("desk.msg_label", lang),
             multiline=True, min_lines=2, max_lines=5, width=430, dense=True, border_radius=10,
@@ -660,6 +721,7 @@ def build(
                 ],
             ),
         )
+    ctx.order_desk_block = order_desk_block
 
     def receipts_of(order: Order) -> list:
         """رسیدهایِ این سفارش از تازه به قدیم (dict هایِ همون جدولِ payment_receipts)."""
@@ -669,7 +731,16 @@ def build(
         try:  # سفارشی که دستی ساخته شده (بدونِ hydrate) — از خودِ فروشگاه می‌خونیم
             return list(order_store.receipts_for(order.id))
         except Exception:  # noqa: BLE001 — رسید نداشتن هرگز نباید صفحه را بشکنه
+            logger.debug("خطایِ نادیده‌گرفته‌شده در receipts_of", exc_info=True)
             return []
+    ctx.receipts_of = receipts_of
+
+
+def _build_part5(ctx):
+    lang = ctx.lang
+    order_store = ctx.order_store
+    page = ctx.page
+    receipts_of = ctx.receipts_of
 
     def payment_status_block(order: Order) -> ft.Control:
         """کارتِ «وضعیتِ پرداخت»: یک نگاهِ جمع‌وجور به آنچه همین حالا ثبت شده — روش، مبلغ،
@@ -742,12 +813,19 @@ def build(
             bgcolor=theme.alpha(theme.ACCENT, 0x08),
             content=ft.Column(spacing=4, controls=lines),
         )
+    ctx.payment_status_block = payment_status_block
+
+
+def _build_part6(ctx):
+    lang = ctx.lang
+    page = ctx.page
+    receipts_of = ctx.receipts_of
 
     def receipt_panel(order: Order) -> Optional[ft.Control]:
         """پنلِ رسید: متنِ خواناتر، عکسِ واقعیِ رسید، کدِ رهگیری و نظرِ برنامه دربارهٔ مبلغ.
 
         هیچ دکمهٔ «قبولِ خودکار» اینجا نیست — تصمیم با مالک است؛ ما فقط چیزی که مشتری
-        فرستاده را کامل و خوانا نشان می‌دهیم."""
+        فرستاده رو کامل و خوانا نشان می‌دیم."""
         receipts = receipts_of(order)
         if not receipts:
             return None
@@ -781,6 +859,8 @@ def build(
                         fit=ft.BoxFit.CONTAIN, border_radius=10,
                     )
                 )
+            if kind == "image" and r.get("image_purged_at"):  # D2: عکس طبقِ نگهداریِ داده پاک شده
+                inner.append(ft.Text(t("orders.receipt.image_purged", lang), key=f"receipt_purged_{order.id}_{idx}", size=11.5, color=theme.text_secondary(page)))
             body = (r.get("body") or "").strip()
             if body:
                 inner.append(
@@ -817,6 +897,19 @@ def build(
             bgcolor=theme.alpha(theme.ACCENT, 0x0C),
             content=ft.Column(spacing=8, controls=rows),
         )
+    ctx.receipt_panel = receipt_panel
+
+
+def _build_part7(ctx):
+    fulfillment_block = ctx.fulfillment_block
+    handle_confirm = ctx.handle_confirm
+    handle_reject = ctx.handle_reject
+    lang = ctx.lang
+    order_desk_block = ctx.order_desk_block
+    page = ctx.page
+    payment_status_block = ctx.payment_status_block
+    receipt_panel = ctx.receipt_panel
+    receipts_of = ctx.receipts_of
 
     def order_card(order: Order) -> ft.Control:
         items_text = "، ".join(f"{i.product_name} ×{i.quantity}" for i in order.items)
@@ -916,11 +1009,14 @@ def build(
             controls.append(ft.Text(t("orders.confirm_note", lang), size=11, color=theme.text_secondary(page)))
 
         return ft.Container(key=f"order_{order.id}", content=card(page, ft.Column(spacing=10, controls=controls), padding=16))
+    ctx.order_card = order_card
 
     # ------------------------------------------ صفِ «منتظرِ بررسیِ شما» (بالای لیست)
     attention_title = ft.Text(t("orders.attention.title", lang), key="attention_title", size=15, weight=ft.FontWeight.W_700)
     attention_summary = ft.Text("", key="attention_summary", size=12, color=theme.ACCENT_DARK)
+    ctx.attention_summary = attention_summary
     attention_rows = ft.Column(key="attention_rows", spacing=8)
+    ctx.attention_rows = attention_rows
     attention_box = ft.Container(
         key="attention_box",
         padding=ft.Padding.symmetric(horizontal=16, vertical=14),
@@ -941,10 +1037,30 @@ def build(
             ],
         ),
     )
+    ctx.attention_box = attention_box
 
     def newest_receipt(order: Order) -> Optional[dict]:
         receipts = receipts_of(order)
         return receipts[0] if receipts else None
+    ctx.newest_receipt = newest_receipt
+
+
+def _build_part8(ctx):
+    attention_box = ctx.attention_box
+    attention_rows = ctx.attention_rows
+    attention_summary = ctx.attention_summary
+    desk_fields = ctx.desk_fields
+    error_text = ctx.error_text
+    lang = ctx.lang
+    list_column = ctx.list_column
+    manager = ctx.manager
+    newest_receipt = ctx.newest_receipt
+    notice_text = ctx.notice_text
+    order_card = ctx.order_card
+    order_store = ctx.order_store
+    page = ctx.page
+    settings = ctx.settings
+    ui = ctx.ui
 
     def render_attention() -> None:
         """سفارش‌های «پرداخت‌شده» از تازه به قدیم — همان صفِ ``receipts_needing_attention()``
@@ -952,6 +1068,7 @@ def build(
         try:
             pending = [o for o in order_store.list(status=STATUS_PAID)]
         except Exception:  # noqa: BLE001 — دیتابیسِ سفارش‌ها در حالتِ مشاوره ممکن است نباشد
+            logger.debug("خطایِ نادیده‌گرفته‌شده در render_attention", exc_info=True)
             pending = []
         pending.sort(key=lambda o: o.id, reverse=True)
         attention_box.visible = bool(pending)
@@ -1002,8 +1119,8 @@ def build(
     def visible_orders() -> list:
         """فهرستِ همین صفحه.
 
-        قلم ۵: پیش‌فرض («همه») هیچ سفارشِ **بسته‌شده‌ای** نشان داده نمی‌شود — بسته‌شدن یعنی «از
-        لیستِ کاری بیرون برو»، نه پاک‌شدن. فیلترِ «سفارش‌های بسته‌شده» همان‌ها را می‌آورد و معنایِ
+        قلم ۵: پیش‌فرض («همه») هیچ سفارشِ **بسته‌شده‌ای** نشان داده نمی‌شه — بسته‌شدن یعنی «از
+        لیستِ کاری بیرون برو»، نه پاک‌شدن. فیلترِ «سفارش‌های بسته‌شده» همان‌ها رو می‌آورد و معنایِ
         بقیه‌ی فیلترها (تک‌وضعیتی) مثلِ قبل است."""
         status = ui["filter"] or None
         orders = order_store.list(status=status)
@@ -1036,13 +1153,14 @@ def build(
             ]
         else:
             list_column.controls = [order_card(o) for o in orders]
+    ctx.render_list = render_list
 
     def do_report(fmt: str, _e=None) -> None:
         """گزارشِ رسمیِ **همان فهرستِ فیلترشده** (وضعیتِ انتخابی) در فایلِ اکسل یا PDFِ راست‌به‌چپ.
 
-        فایل در ``<داده>/reports`` ساخته می‌شود و پوشه‌اش باز می‌شود — همان تجربه‌ی فاکتور. هیچ
-        سفارشی اینجا تغییر نمی‌کند: فقط خواندنِ سطور و نوشتنِ فایل. «همه» دقیقاً مثلِ فهرستِ
-        صفحه، سفارش‌های بسته‌شده را ندارد."""
+        فایل در ``<داده>/reports`` ساخته می‌شه و پوشه‌اش باز می‌شه — همان تجربه‌ی فاکتور. هیچ
+        سفارشی اینجا تغییر نمی‌کنه: فقط خواندنِ سطور و نوشتنِ فایل. «همه» دقیقاً مثلِ فهرستِ
+        صفحه، سفارش‌های بسته‌شده رو ندارد."""
 
         def work() -> None:
             folder = None
@@ -1057,6 +1175,7 @@ def build(
             except OSError as exc:
                 result = (_s("export.failed", lang, error=str(exc)), "")
             except Exception as exc:  # noqa: BLE001 — دیتابیسِ سفارش‌ها در حالتِ مشاوره ممکن است نباشد
+                logger.debug("خطایِ نادیده‌گرفته‌شده در work", exc_info=True)
                 result = (_s("export.failed", lang, error=type(exc).__name__), "")
 
             def paint() -> None:  # نقاشی فقط روی حلقه‌ی رابط (۱٫۲٫۲)
@@ -1069,6 +1188,17 @@ def build(
             run_on_ui(page, paint)
 
         page.run_thread(work)
+    ctx.do_report = do_report
+
+
+def _build_part9(ctx):
+    do_report = ctx.do_report
+    lang = ctx.lang
+    page = ctx.page
+    render_list = ctx.render_list
+    save_callback = ctx.save_callback
+    settings = ctx.settings
+    ui = ctx.ui
 
     report_row = ft.Row(
         spacing=10,
@@ -1082,6 +1212,7 @@ def build(
                               icon=ft.Icons.PICTURE_AS_PDF_ROUNDED, on_click=lambda e: do_report("pdf")),
         ],
     )
+    ctx.report_row = report_row
 
     def handle_filter_change(e) -> None:
         ui["filter"] = e.control.value
@@ -1102,16 +1233,17 @@ def build(
         ],
         on_select=handle_filter_change,
     )
+    ctx.filter_dropdown = filter_dropdown
 
     # سوییچِ «اعلانِ ارسال به مشتری» فقط وقتی کارتِ تنظیمات هست (settings داده شده) — همان سبکی که پرداخت‌ها مقدار را زنده می‌نویسن
-    notify_switch = None
+    ctx.notify_switch = None
     if settings is not None:
         def handle_notify_toggle(e) -> None:
             settings.notify_on_fulfillment = bool(e.control.value)
             if save_callback is not None:
                 save_callback()
 
-        notify_switch = ft.Switch(
+        ctx.notify_switch = ft.Switch(
             key="notify_on_fulfillment",
             label=_s("fulfill.notify_switch", lang),
             value=bool(getattr(settings, "notify_on_fulfillment", True)),
@@ -1121,6 +1253,29 @@ def build(
 
     render_list()
 
+
+def build(
+    page: ft.Page, lang: str, order_store: OrderStore, manager=None, settings=None, save_callback=None
+) -> ft.Control:
+    """``manager`` (BotManager) اختیاریه: بدونش تایید سفارش فقط توی دیتابیس ثبت
+    می‌شه و پیامی برای مشتری نمی‌ره. ``settings``/``save_callback`` هم اختیاری‌ان:
+    اگه داده بشن، کارت «تنظیمات پرداخت» بالای صفحه نشون داده می‌شه."""
+    ctx = SimpleNamespace(lang=lang, manager=manager, order_store=order_store, page=page, save_callback=save_callback, settings=settings)
+    _build_part1(ctx)
+    _build_part2(ctx)
+    _build_part3(ctx)
+    _build_part4(ctx)
+    _build_part5(ctx)
+    _build_part6(ctx)
+    _build_part7(ctx)
+    _build_part8(ctx)
+    _build_part9(ctx)
+    attention_box = ctx.attention_box
+    error_text = ctx.error_text
+    filter_dropdown = ctx.filter_dropdown
+    list_column = ctx.list_column
+    notice_text = ctx.notice_text
+    report_row = ctx.report_row
     return screen_frame(
         page,
         page_header(page, ft.Icons.RECEIPT_LONG_ROUNDED, t("orders.title", lang), t("orders.subtitle", lang)),
@@ -1136,7 +1291,7 @@ def build(
                 attention_box,
                 filter_dropdown,
                 report_row,
-                *( [notify_switch] if notify_switch is not None else [] ),
+                *( [ctx.notify_switch] if ctx.notify_switch is not None else [] ),
                 error_text,
                 notice_text,
                 list_column,

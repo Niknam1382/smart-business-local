@@ -1,0 +1,25 @@
+name: CodeQL
+
+# تحلیلِ ایستای امنیتیِ کدِ پایتون. هنوز روی GitHub اجرا نشده (NOT RUN). نتیجه در Security ← Code scanning می‌آید.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "41 4 * * 3"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  analyze:
+    name: Analyze (python)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: python
+      - uses: github/codeql-action/analyze@v3

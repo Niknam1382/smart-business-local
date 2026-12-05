@@ -18,6 +18,10 @@ from typing import Optional
 
 from app.core import paths
 from app.version import __version__
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 FILE_CURRENT = "update_fingerprint.json"
 FILE_PREVIOUS = "update_previous.json"
@@ -67,6 +71,7 @@ def _model_facts(settings) -> dict:
             return {"model_name": path.name, "model_bytes": path.stat().st_size}
         return {"model_name": path.name, "model_bytes": 0}
     except Exception:  # noqa: BLE001 — فقط یک خودآزمون است
+        logger.warning("خطایِ نادیده‌گرفته‌شده در _model_facts", exc_info=True)
         return {"model_name": None, "model_bytes": None}
 
 
@@ -112,6 +117,7 @@ def record_startup(settings=None, data_dir=None, version: Optional[str] = None) 
             _save(base / FILE_PREVIOUS, previous)
         _save(base / FILE_CURRENT, now)
     except Exception:  # noqa: BLE001
+        logger.warning("خطایِ نادیده‌گرفته‌شده در record_startup", exc_info=True)
         return
 
 
@@ -142,4 +148,5 @@ def compare(settings=None, data_dir=None, version: Optional[str] = None) -> Opti
             rows.append({"key": "model", "before": before.get("model_name"), "after": now.get("model_name"), "ok": same and bool(now.get("model_bytes"))})
         return {"before_version": before.get("version"), "now_version": now["version"], "rows": rows, "all_ok": all(r["ok"] for r in rows)}
     except Exception:  # noqa: BLE001
+        logger.warning("خطایِ نادیده‌گرفته‌شده در compare", exc_info=True)
         return None

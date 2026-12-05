@@ -1,12 +1,12 @@
 """
 «پیش‌نمایشِ مشتری» (R8): ربات رو بدونِ تلگرام و بدونِ توکن، همین‌جا امتحان کن — همان
 ``ShopFlow`` و همان ``ConversationPipeline`` واقعی (پلتفرمِ «preview»؛ موجودی رزرو می‌شه،
-«پاک‌کردنِ پیش‌نمایش» سفارش‌های باز را لغو می‌کنه).
+«پاک‌کردنِ پیش‌نمایش» سفارش‌های باز رو لغو می‌کنه).
 
 قلم ۳ مستر‌پرامپت: پاسخِ هوش مصنوعی و دکمه‌ها باید در پیش‌نمایش دیده بشن. پیش‌تر فقط جریانِ
 دکمه‌ها اجرا می‌شد و متنِ آزاد یادداشتِ «AI در پیش‌نمایش کار نمی‌کنه» می‌گرفت؛ حالا همان پیام
 به پایپ‌لاینِ واقعی می‌ره، پس پاسخِ مدل و کارت‌های محصول با دکمه‌هایشان همین‌جا می‌نشینن.
-مدل که انتخاب/دانلود نشده باشد همان یادداشت صادق می‌گوید چرا (رباتِ واقعی هم بی‌مدل ساکت است).
+مدل که انتخاب/دانلود نشده باشه همان یادداشت صادق می‌گه چرا (رباتِ واقعی هم بی‌مدل ساکت است).
 
 فقط پرداختِ کارت‌به‌کارت در پیش‌نمایش فعال است (هیچ درگاهِ واقعی صدا زده نمی‌شه).
 """
@@ -29,6 +29,10 @@ from app.core.qa_agent import QaAgent
 from app.core.shop_flow import ShopFlow
 from app.core.ui import FlowResult, UiMessage
 from app.screens import common
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 PREVIEW_PLATFORM = "preview"
 PREVIEW_CHAT = "preview-1"
@@ -51,7 +55,7 @@ def _tx(key: str, lang: str) -> str:
 
 
 def _run(coro):
-    """coroutine را روی تردِ تازه (با event loop خودش) اجرا می‌کنه — از هر handlerِ Flet امنه.
+    """coroutine رو روی تردِ تازه (با event loop خودش) اجرا می‌کنه — از هر handlerِ Flet امنه.
 
     مدلِ محلی روی CPU گاهی یک دقیقه و بیشتر وقت می‌بره، پس سقفِ انتظارش خیلی بلندتر از یک
     درخواستِ شبکه‌ای است."""
@@ -62,7 +66,7 @@ def _run(coro):
 
 
 class PreviewTransport:
-    """پیش‌نمایش همان UiMessage‌های واقعی را با دکمه‌های واقعی نشان می‌دهد (ویرایش و حذف هم همین‌جا)."""
+    """پیش‌نمایش همان UiMessage‌های واقعی رو با دکمه‌های واقعی نشان می‌ده (ویرایش و حذف هم همین‌جا)."""
 
     def __init__(self, log: list):
         self._log = log
@@ -241,7 +245,7 @@ def build(page: ft.Page, lang: str, settings, product_store, order_store) -> ft.
                 try:
                     order_store.cancel(order.id)
                 except Exception:  # noqa: BLE001 — لغوِ «بهترِ ممکن»؛ مهلتِ رزرو خودش آزادش می‌کنه
-                    pass
+                    logger.debug("خطایِ نادیده‌گرفته‌شده در reset", exc_info=True)
         flow.carts.clear(PREVIEW_PLATFORM, PREVIEW_CHAT)
         flow.sessions.clear(PREVIEW_PLATFORM, PREVIEW_CHAT)
         ui["log"], ui["menu"] = [], []

@@ -588,3 +588,24 @@ def test_invoice_pdf_design_helpers():
     assert ip._darken((100, 200, 250), 0.5) == (50, 100, 125)  # noqa: SLF001
     assert all(0 <= c <= 255 for c in ip._darken((255, 255, 255), 2.0))  # noqa: SLF001
     assert set(ip._STATUS_LABEL) == {"paid", "refund"}  # noqa: SLF001
+
+
+def test_new_secret_key_file_is_owner_only_from_the_first_moment():
+    """۱٫۲٫۳: کلید با دسترسیِ ۰۶۰۰ ساخته می‌شود (نه اول با دسترسیِ پیش‌فرض و بعد chmod). روی ویندوز دسترسیِ POSIX معنا ندارد."""
+    import os
+    import stat
+
+    from app.core import crypto
+
+    if os.name == "nt":
+        return
+    path = crypto._key_path()  # noqa: SLF001
+    if path.exists():
+        path.unlink()
+    old = os.umask(0o022)  # umaskِ معمولی که فایل را ۰۶۴۴ می‌کرد
+    try:
+        crypto.get_or_create_key()
+    finally:
+        os.umask(old)
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    assert not path.with_name(path.name + ".tmp").exists()

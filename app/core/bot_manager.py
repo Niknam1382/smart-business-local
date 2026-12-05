@@ -99,43 +99,46 @@ class RedactingFormatter(logging.Formatter):
 
 _log_handler: Optional[RotatingFileHandler] = None
 _log_formatter: Optional[RedactingFormatter] = None
+_log_lock = threading.RLock()  # C4: configure/shutdown از نخ‌هایِ مختلف
 
 
 def configure_logging(secrets: list, log_dir: Optional[Path] = None) -> Path:
     """لاگ فایلی (چرخشی) برای ربات‌ها؛ بی‌خطر برای صدا زدن چندباره. برمی‌گردونه
     مسیر فایل لاگ رو. ``secrets`` = مقادیر متنی که نباید توی فایل بیان."""
     global _log_handler, _log_formatter
-    path = (log_dir or get_app_data_dir()) / LOG_FILE_NAME
+    with _log_lock:
+        path = (log_dir or get_app_data_dir()) / LOG_FILE_NAME
 
-    if _log_handler is not None and Path(_log_handler.baseFilename) != path.resolve():
-        for name in ("app", "aiogram"):
-            logging.getLogger(name).removeHandler(_log_handler)
-        _log_handler.close()
-        _log_handler = None
+        if _log_handler is not None and Path(_log_handler.baseFilename) != path.resolve():
+            for name in ("app", "aiogram"):
+                logging.getLogger(name).removeHandler(_log_handler)
+            _log_handler.close()
+            _log_handler = None
 
-    if _log_handler is None:
-        _log_formatter = RedactingFormatter("%(asctime)s %(levelname)s %(name)s: %(message)s")
-        _log_handler = RotatingFileHandler(path, maxBytes=512_000, backupCount=2, encoding="utf-8")
-        _log_handler.setFormatter(_log_formatter)
-        for name in ("app", "aiogram"):
-            lg = logging.getLogger(name)
-            lg.addHandler(_log_handler)
-            if lg.level == logging.NOTSET or lg.level > logging.INFO:
-                lg.setLevel(logging.INFO)
+        if _log_handler is None:
+            _log_formatter = RedactingFormatter("%(asctime)s %(levelname)s %(name)s: %(message)s")
+            _log_handler = RotatingFileHandler(path, maxBytes=512_000, backupCount=2, encoding="utf-8")
+            _log_handler.setFormatter(_log_formatter)
+            for name in ("app", "aiogram"):
+                lg = logging.getLogger(name)
+                lg.addHandler(_log_handler)
+                if lg.level == logging.NOTSET or lg.level > logging.INFO:
+                    lg.setLevel(logging.INFO)
 
-    _log_formatter.secrets = [s for s in secrets if s]
-    return path
+        _log_formatter.secrets = [s for s in secrets if s]
+        return path
 
 
 def shutdown_logging() -> None:
     """برای تست‌ها و بستن تمیز: هندلر فایل رو از لاگرها جدا و بسته می‌کنه."""
     global _log_handler, _log_formatter
-    if _log_handler is not None:
-        for name in ("app", "aiogram"):
-            logging.getLogger(name).removeHandler(_log_handler)
-        _log_handler.close()
-    _log_handler = None
-    _log_formatter = None
+    with _log_lock:
+        if _log_handler is not None:
+            for name in ("app", "aiogram"):
+                logging.getLogger(name).removeHandler(_log_handler)
+            _log_handler.close()
+        _log_handler = None
+        _log_formatter = None
 
 
 # ---------------------------------------------------------------- مدیر ----
@@ -496,6 +499,7 @@ class BotManager:
                 return asyncio.run_coroutine_threadsafe(coro, loop).result(timeout=timeout) or "—"
             return asyncio.run(coro) or "—"
         except Exception as exc:  # noqa: BLE001
+            logger.warning("خطایِ نادیده‌گرفته‌شده در refresh_proxy_subscription_sync", exc_info=True)
             return f"⚠️ {exc}"
 
     def telegram_proxy_info(self) -> dict:
@@ -507,8 +511,44 @@ class BotManager:
             "restart_pending": self._proxy_restart_pending,
         }
 
+    async def _send_manual_digest(self, now=None) -> bool:
+        """E1: بعد از ``DIGEST_HOUR`` محلی، اگر امروز هنوز نفرستاده‌ایم و تأییدِ دستی بوده، خلاصه را برایِ مالک می‌فرستد.
+        «امروز فرستاده شد» در فایلِ ``manual_digest_day.txt`` کنارِ داده می‌ماند تا با بازشدنِ دوباره‌یِ برنامه تکرار نشود."""
+        from datetime import datetime
+
+        from app.core import manual_digest
+        from app.core.paths import get_app_data_dir
+
+        if not getattr(self._settings, "manual_confirm_digest", True) or self._order_store is None:
+            return False
+        now = now or datetime.now()
+        if now.hour < manual_digest.DIGEST_HOUR:
+            return False
+        marker = get_app_data_dir() / "manual_digest_day.txt"
+        today = now.strftime("%Y-%m-%d")
+        try:
+            if marker.is_file() and marker.read_text(encoding="utf-8").strip() == today:
+                return False
+        except OSError:
+            logger.debug("خواندنِ نشانه‌یِ خلاصه‌یِ روزانه ممکن نشد", exc_info=True)
+        rows = await asyncio.to_thread(self._order_store.manual_confirmations_since, 24)
+        text = manual_digest.build_digest(rows)
+        try:
+            marker.write_text(today, encoding="utf-8")
+        except OSError:
+            logger.warning("نوشتنِ نشانه‌یِ خلاصه‌یِ روزانه ممکن نشد؛ ممکن است فردا هم تکرار شود", exc_info=True)
+        if text is None:
+            return False
+        await self._notify_owner_text(text)
+        return True
+
     async def _apply_retention(self) -> None:
         """نگه‌داریِ محدودِ داده (R10-۴): فقط وقتی ``retention_days > 0``."""
+        receipt_days = int(getattr(self._settings, "receipt_image_days", 0) or 0)
+        if receipt_days > 0 and self._order_store is not None:  # D2: مستقل از retention_days
+            purged = await asyncio.to_thread(self._order_store.purge_old_receipt_images, receipt_days)
+            if purged:
+                logger.info("نگه‌داریِ رسید: عکسِ %s رسیدِ قدیمی پاک شد", purged)
         days = int(getattr(self._settings, "retention_days", 0) or 0)
         if days <= 0:
             return
@@ -640,6 +680,7 @@ class BotManager:
                 await adapter.send_strict(str(chat_id), text, photo=content.photo, button=content.button)
                 results.append((platform, True, ""))
             except Exception as exc:  # noqa: BLE001
+                logger.warning("خطایِ نادیده‌گرفته‌شده در broadcast_test", exc_info=True)
                 results.append((platform, False, redact(f"{type(exc).__name__}: {exc}", *self._secrets())[:160]))
         return results
 
@@ -679,6 +720,7 @@ class BotManager:
         try:
             status = await asyncio.wait_for(adapter.chat_member_status(channel, bot_id), timeout=15.0)
         except Exception as exc:  # noqa: BLE001
+            logger.warning("خطایِ نادیده‌گرفته‌شده در test_channel", exc_info=True)
             return False, redact(f"{type(exc).__name__}: {exc}", *self._secrets())[:160]
         return True, status
 
@@ -1184,6 +1226,7 @@ class BotManager:
                     last_retention = loop.time()
                     await self._apply_retention()
                     await asyncio.to_thread(self._usage.prune)  # N1: خامِ بیش از ۹۰ روز ← جمع‌بندیِ روزانه
+                await self._send_manual_digest()  # E1: خودش «یک‌بار در روز» را نگه می‌دارد
                 await self._expire_orders()
                 await self._tick_campaigns()
                 await self._tick_finance()
@@ -1269,6 +1312,7 @@ class BotManager:
             try:
                 return future.result(timeout=timeout)
             except Exception as exc:  # noqa: BLE001
+                logger.warning("خطایِ نادیده‌گرفته‌شده در diagnose_payment_sync", exc_info=True)
                 future.cancel()
                 return False, f"تست بله‌پی تموم نشد: {exc}"
         return False, "روش نامعتبر."

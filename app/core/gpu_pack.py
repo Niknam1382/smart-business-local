@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 import shutil
 import subprocess
 import sys
@@ -43,6 +44,10 @@ from typing import Callable, Optional
 
 from app.core import downloader, hardware
 from app.core.paths import get_app_data_dir
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 # --------------------------------------------------------------------------------- کاتالوگ
 
@@ -304,6 +309,7 @@ def _free_gb(path: Path) -> Optional[float]:
     try:
         return hardware.free_disk_gb_at(path)
     except Exception:  # noqa: BLE001 — نشد که نشد؛ مانعِ نصب نمی‌شیم (دقیقاً مثلِ مدل‌ها)
+        logger.warning("خطایِ نادیده‌گرفته‌شده در _free_gb", exc_info=True)
         return None
 
 
@@ -429,6 +435,7 @@ def _probe_loaded_module() -> Optional[bool]:
     try:
         return bool(fn())
     except Exception:  # noqa: BLE001 — پاسخِ ندادنِ سمبل همان «CPU-only» بودن است
+        logger.warning("خطایِ نادیده‌گرفته‌شده در _probe_loaded_module", exc_info=True)
         return False
 
 
@@ -520,7 +527,7 @@ def _smoke_model(settings=None) -> tuple:
             vram = nvidia_info()[2]
             return str(path), int(ai_engine.gpu_layer_tier(vram or 0.0, path.stat().st_size))
     except Exception:  # noqa: BLE001 — نبودِ مدل فقط یعنی «آزمایشِ دود انجام نشد»
-        pass
+        logger.warning("خطایِ نادیده‌گرفته‌شده در _smoke_model", exc_info=True)
     return "", 0
 
 
@@ -574,12 +581,14 @@ def _probe_in_process(d: Path) -> Optional[ProbeResult]:
     try:
         import llama_cpp as L  # noqa: PLC0415 — عمداً همین‌جا: با envِ تازه باید بارگذاری شود
     except Exception as exc:  # noqa: BLE001 — نبودِ DLL = همان «موتورِ گرافیکی نشد»
+        logger.warning("خطایِ نادیده‌گرفته‌شده در _probe_in_process", exc_info=True)
         _purge_llama_modules()
         os.environ.pop(ENV_LIB_PATH, None)
         return ProbeResult(ran=True, loaded=False, gpu=False, detail=f"{type(exc).__name__}: {str(exc)[:200]}")
     try:
         gpu = bool(L.llama_supports_gpu_offload())
     except Exception as exc:  # noqa: BLE001
+        logger.warning("خطایِ نادیده‌گرفته‌شده در _probe_in_process", exc_info=True)
         gpu = False
         note = f"{type(exc).__name__}: {str(exc)[:200]}"
     else:
@@ -588,6 +597,7 @@ def _probe_in_process(d: Path) -> Optional[ProbeResult]:
     try:
         build = "b%d" % int(L.llama_version())
     except Exception:  # noqa: BLE001
+        logger.warning("خطایِ نادیده‌گرفته‌شده در _probe_in_process", exc_info=True)
         build = LLAMA_BUILD
     if not gpu:
         # بیلدِ بسته در این نشست بارگذاری شده و پاسخ «CPU» داده: پاک‌کردنِ sys.modules دی‌ال‌ال را
@@ -621,6 +631,7 @@ def probe(d: Optional[Path] = None, cuda: str = "", settings=None) -> ProbeResul
 
 _dll_handles: list = []  # هندلِ add_dll_directory باید زنده بماند، وگرنه پوشه از مسیرِ جست‌وجو می‌رود
 _activated_dir: str = ""
+_activated_lock = threading.Lock()  # C4: activate/deactivate از نخ‌هایِ مختلف (UI، نصب، ربات)
 
 
 def _add_dll_dir(d: Path) -> None:
@@ -647,24 +658,26 @@ def activate(cuda: str = "") -> bool:
     d = pack_dir(get_target(cuda).key)
     if _llama_imported():
         return _loaded_from(d)
-    os.environ[ENV_LIB_PATH] = str(d)
-    if _activated_dir != str(d):
-        _add_dll_dir(d)
-        _activated_dir = str(d)
+    with _activated_lock:
+        os.environ[ENV_LIB_PATH] = str(d)
+        if _activated_dir != str(d):
+            _add_dll_dir(d)
+            _activated_dir = str(d)
     return True
 
 
 def deactivate(cuda: str = "") -> None:
     """برگشت به CPU: متغیرِ محیطی پاک می‌شود تا ``llama_cpp`` دوباره از بیلدِ خودِ بسته بیاید."""
     global _activated_dir
-    current = os.environ.get(ENV_LIB_PATH, "")
-    try:
-        if current and Path(current).resolve().parent == root_dir().resolve():
+    with _activated_lock:
+        current = os.environ.get(ENV_LIB_PATH, "")
+        try:
+            if current and Path(current).resolve().parent == root_dir().resolve():
+                os.environ.pop(ENV_LIB_PATH, None)
+        except OSError:
             os.environ.pop(ENV_LIB_PATH, None)
-    except OSError:
-        os.environ.pop(ENV_LIB_PATH, None)
-    if _activated_dir and current == _activated_dir:
-        _activated_dir = ""
+        if _activated_dir and current == _activated_dir:
+            _activated_dir = ""
 
 
 def ensure_active(settings=None) -> bool:

@@ -6,3 +6,5 @@ pyinstaller>=6.0.0
 pytest>=8.0.0
 # فقط برای scripts/make_icons.py (ساختِ آیکن)؛ خودِ برنامه به Pillow نیاز نداره و خروجی‌ها در مخزن commit شده‌اند
 Pillow>=10.0.0
+# فقط برایِ scripts/make_icons.py --alternatives (استخراجِ حرفِ «ک» از فونت)
+fonttools>=4.40

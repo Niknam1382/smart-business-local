@@ -12,12 +12,17 @@
 from __future__ import annotations
 
 import os
+import threading
 import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 try:
     import psutil
@@ -37,6 +42,7 @@ class HardwareInfo:
 
 
 _cached: Optional[HardwareInfo] = None
+_detect_lock = threading.RLock()  # C4: UI و ربات هر دو detect() را صدا می‌زنند؛ کش پشتِ قفل
 
 
 def _run(cmd: list[str], timeout: float) -> str:
@@ -49,6 +55,7 @@ def _run(cmd: list[str], timeout: float) -> str:
         )
         return result.stdout.strip() if result.returncode == 0 else ""
     except Exception:
+        logger.warning("خطایِ نادیده‌گرفته‌شده در _run", exc_info=True)
         return ""
 
 
@@ -58,6 +65,7 @@ def _detect_ram_gb() -> Optional[float]:
     try:
         return round(psutil.virtual_memory().total / (1024**3), 1)
     except Exception:
+        logger.warning("خطایِ نادیده‌گرفته‌شده در _detect_ram_gb", exc_info=True)
         return None
 
 
@@ -162,10 +170,16 @@ def _detect_free_disk_gb(path: Optional[Path] = None) -> Optional[float]:
         usage = shutil.disk_usage(str(target))
         return round(usage.free / (1024**3), 1)
     except Exception:
+        logger.warning("خطایِ نادیده‌گرفته‌شده در _detect_free_disk_gb", exc_info=True)
         return None
 
 
 def detect(force: bool = False, disk_path: Optional[Path] = None) -> HardwareInfo:
+    with _detect_lock:
+        return _detect_locked(force, disk_path)
+
+
+def _detect_locked(force: bool, disk_path: Optional[Path]) -> HardwareInfo:
     global _cached
     if _cached is not None and not force:
         return _cached
@@ -177,6 +191,7 @@ def detect(force: bool = False, disk_path: Optional[Path] = None) -> HardwareInf
         if psutil is not None:
             info.cpu_physical = psutil.cpu_count(logical=False) or None
     except Exception:  # noqa: BLE001 — فقط یک بهینه‌سازی است
+        logger.warning("خطایِ نادیده‌گرفته‌شده در detect", exc_info=True)
         info.cpu_physical = None
     info.cpu_model = _detect_cpu_model()
     info.gpu_model, info.gpu_vram_gb = _detect_gpu()

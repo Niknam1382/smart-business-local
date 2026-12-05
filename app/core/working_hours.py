@@ -9,6 +9,10 @@ from __future__ import annotations
 import re
 from datetime import datetime, timedelta, timezone
 from typing import Optional
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 _INTERVAL = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)$")
@@ -42,6 +46,7 @@ def _tz(name: str):
 
         return ZoneInfo(name)
     except Exception:  # noqa: BLE001 — tzdata نصب نیست یا نام نامعتبره
+        logger.warning("خطایِ نادیده‌گرفته‌شده در _tz", exc_info=True)
         return _TEHRAN
 
 

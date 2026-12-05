@@ -11,13 +11,17 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
+import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
 from app.core import tool_protocol
+
+logger = logging.getLogger(__name__)
 
 # بعضی قالب‌های گفتگو بلوکِ «تفکر» می‌سازن. مدل‌هایِ کاتالوگ ما در حالتِ بدونِ تفکر اجرا
 # می‌شن، ولی این پاک‌سازیِ خروجی عمداً می‌مونه: اگر روزی قالبی بلوکِ تفکر را داخلِ content
@@ -134,6 +138,8 @@ class LocalEngine:
         self._llm = None
         self.record_usage = True
         self.last_usage: dict = {}
+        self.simple_mode = False  # مدلِ بسیار کوچک: بدونِ پروتکلِ ابزار (bot_pipeline._qa_enabled)
+        self.fallback_note = ""  # اگر با GPU بار نشد و با CPU بالا آمد، دلیلش اینجا (برایِ «بررسیِ مدل» و لاگ)
 
     # ------------------------------------------------------ بودجه و تاریخچه
 
@@ -195,8 +201,31 @@ class LocalEngine:
             kwargs["n_threads"] = int(self.n_threads)
         try:
             self._llm = Llama(**kwargs)
-        except Exception as exc:
-            raise AiEngineError(f"بارگذاری مدل شکست خورد: {exc}") from exc
+            return
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("خطایِ نادیده‌گرفته‌شده در _ensure_loaded", exc_info=True)
+            first_error = exc
+        from app.core import model_diagnose
+
+        logger.warning("بارگذاریِ مدل شکست خورد (n_gpu_layers=%s): %s: %s", self.n_gpu_layers, type(first_error).__name__, first_error, exc_info=first_error)
+        info = model_diagnose.explain(first_error, self.model_path)
+        # فقط خطایِ مربوط به GPU (یا نامعلوم) ارزشِ تلاشِ دوباره با CPU را دارد؛ فایلِ خراب، مدلِ ناشناخته،
+        # مسیرِ نامناسب یا کمبودِ رم با CPU هم همان‌طور شکست می‌خورد، پس بی‌درنگ پیامِ فارسی می‌دهیم (A2).
+        if self.n_gpu_layers != 0 and info.code in model_diagnose.GPU_FALLBACK_CODES:
+            # با کارتِ گرافیک بار نشد؛ یک‌بار خودکار با پردازنده (CPU) تلاش می‌کنیم و به کاربر می‌گوییم (۱٫۲٫۳).
+            if info.code in ("gpu_build", "gpu_memory"):  # فقط علتِ قطعیِ GPU، پرچمِ «تا بستنِ برنامه GPU نه» را می‌گذارد
+                _GPU.mark_load_failed()
+            kwargs["n_gpu_layers"] = 0
+            try:
+                self._llm = Llama(**kwargs)
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("بارگذاری با CPU هم شکست خورد: %s: %s", type(exc).__name__, exc, exc_info=exc)
+                raise AiEngineError(model_diagnose.explain(exc, self.model_path).text()) from exc
+            self.n_gpu_layers = 0
+            self.fallback_note = "با کارتِ گرافیک بار نشد؛ برنامه خودکار با پردازنده (CPU) بالا آوردش. کندتر است ولی کار می‌کند."
+            logger.warning(self.fallback_note)
+            return
+        raise AiEngineError(model_diagnose.explain(first_error, self.model_path).text()) from first_error
 
     def chat(self, system_prompt: str, history: list[ChatMessage], user_message: str) -> str:
         self._ensure_loaded()
@@ -226,7 +255,7 @@ class LocalEngine:
                     answer = _trim_to_sentence(answer)
         except Exception as exc:
             self._note_failure(messages, user_message, began)
-            raise AiEngineError(f"اجرای مدل محلی شکست خورد: {exc}") from exc
+            raise AiEngineError(self._run_failure_text(exc)) from exc
 
         self._note_usage(usage, messages, answer, began, "chat")
         return answer
@@ -247,6 +276,13 @@ class LocalEngine:
             prompt_tokens=self.last_usage.get("prompt_tokens") or token_budget.messages_tokens(messages),
             completion_tokens=self.last_usage.get("completion_tokens") or token_budget.estimate_tokens(answer or ""),
         )
+
+    def _run_failure_text(self, exc: Exception) -> str:
+        """پیامِ فارسیِ ساده برایِ خطایِ حینِ پاسخ؛ متنِ فنی فقط در لاگ می‌رود (۱٫۲٫۳)."""
+        from app.core import model_diagnose
+
+        logger.warning("اجرای مدل محلی شکست خورد: %s: %s", type(exc).__name__, exc, exc_info=exc)
+        return "اجرای مدل محلی شکست خورد: " + model_diagnose.explain(exc, self.model_path, stage="run").text()
 
     def _note_failure(self, messages: list, user_message: str, began: float) -> None:
         """ردیفِ «ناموفق» برای اینکه صفحهٔ مصرف و عیب‌یاب ببینند مدل واقعاً جواب نداده (هزینهٔ رم هم سوخته است)."""
@@ -284,7 +320,7 @@ class LocalEngine:
                 turn = tool_protocol.parse_text_turn(content)
         except Exception as exc:
             self._note_failure(messages, user_message, began)
-            raise AiEngineError(f"اجرای مدل محلی شکست خورد: {exc}") from exc
+            raise AiEngineError(self._run_failure_text(exc)) from exc
         self._note_usage(usage, messages, content, began, "tools")
         return turn
 
@@ -296,6 +332,7 @@ class LocalEngine:
             try:
                 llm.close()
             except Exception:  # noqa: BLE001
+                logger.warning("خطایِ نادیده‌گرفته‌شده در unload", exc_info=True)
                 llm = None
             del llm
 
@@ -355,7 +392,46 @@ def _llama_available() -> bool:
     return importlib.util.find_spec("llama_cpp") is not None
 
 
-_gpu_offload_cache: Optional[bool] = None
+class _GpuState:
+    """وضعیتِ GPU برایِ کلِ اجرا (C4): کشِ «این بیلد GPU دارد؟» و پرچمِ «بارگذاری با GPU شکست خورد».
+
+    چند ترد (ربات، صفحه‌یِ «بررسیِ مدل»، نصبِ بسته‌یِ GPU) می‌خوانند و می‌نویسند، پس همه‌چیز پشتِ یک قفل است.
+    پرچمِ شکست یعنی «تا بستنِ برنامه یا نصبِ دوباره‌یِ موتور، دیگر GPU امتحان نشود».
+    """
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._offload: Optional[bool] = None
+        self._load_failed = False
+
+    def offload(self) -> Optional[bool]:
+        with self._lock:
+            return self._offload
+
+    def set_offload(self, value: bool) -> None:
+        with self._lock:
+            self._offload = value
+
+    def load_failed(self) -> bool:
+        with self._lock:
+            return self._load_failed
+
+    def mark_load_failed(self) -> None:
+        with self._lock:
+            self._load_failed = True
+
+    def reset(self) -> None:
+        with self._lock:
+            self._offload = None
+            self._load_failed = False
+
+
+_GPU = _GpuState()
+
+
+def gpu_load_failed() -> bool:
+    """آیا در همین اجرا بارگذاریِ مدل به‌خاطرِ GPU شکست خورده است؟"""
+    return _GPU.load_failed()
 
 
 def gpu_offload_available(force: bool = False) -> bool:
@@ -367,24 +443,24 @@ def gpu_offload_available(force: bool = False) -> bool:
     راستی‌آزمایی شده باشد، مسیرِ کشفِ کتابخانه پیش از اولین import روی همان بسته می‌رود و
     پاسخِ این تابع از *بیلدِ CUDA* می‌آید. اگر llama_cpp نباشد یا تابع را نداشته باشد هم False
     برمی‌گردد. پاسخ کش می‌شود؛ بعدِ هر عوض‌شدنِ بیلد ``reset_gpu_offload_cache()`` لازم است."""
-    global _gpu_offload_cache
-    if _gpu_offload_cache is not None and not force:
-        return _gpu_offload_cache
+    cached = _GPU.offload()
+    if cached is not None and not force:
+        return cached
     supported = False
     try:
         import llama_cpp
 
         supported = bool(llama_cpp.llama_supports_gpu_offload())
     except Exception:  # noqa: BLE001 — نبودِ کتابخانه/سمبل = همان «CPU-only» بودن
+        logger.warning("خطایِ نادیده‌گرفته‌شده در gpu_offload_available", exc_info=True)
         supported = False
-    _gpu_offload_cache = supported
+    _GPU.set_offload(supported)
     return supported
 
 
 def reset_gpu_offload_cache() -> None:
     """برایِ تست‌ها و بعدِ نصبِ دوباره‌ی موتور."""
-    global _gpu_offload_cache
-    _gpu_offload_cache = None
+    _GPU.reset()
 
 
 def resolve_model_path(settings) -> Optional[Path]:
@@ -438,7 +514,7 @@ def auto_gpu_layers(hw, model_size_bytes: int) -> int:
     که توان تأیید شد: با VRAMِ کافی مدلِ کامل روی گرافیک (‎-۱)، و با VRAMِ نصفه‌نیمه همه‌ی لایه‌ها
     جز ده لایه‌ی آخر (‎-۱۱) تا مدل در حافظه‌ی گرافیک جا بشه.
     """
-    if not gpu_offload_available():
+    if _GPU.load_failed() or not gpu_offload_available():
         return 0
     return gpu_layer_tier(getattr(hw, "gpu_vram_gb", 0), model_size_bytes)
 
@@ -476,7 +552,7 @@ def build_engine_from_settings(settings) -> LocalEngine:
     gpu_layers = int(getattr(settings, "ai_gpu_layers", 0) or 0)
     if gpu_layers == 0:
         gpu_layers = auto_gpu_layers(hw, size_bytes)  # ۰ = خودکار، نه «همیشه CPU»
-    return LocalEngine(
+    engine = LocalEngine(
         model_path=path,
         n_ctx=n_ctx,
         n_gpu_layers=gpu_layers,
@@ -485,3 +561,8 @@ def build_engine_from_settings(settings) -> LocalEngine:
         adaptive_tokens=bool(getattr(settings, "token_opt_max_tokens", True)),
         token_history=bool(getattr(settings, "token_opt_history_window", True)),
     )
+    from app.core import model_diagnose
+
+    # «حالتِ ساده» برایِ مدل‌هایِ زیرِ ۱ میلیارد، مگر کاربر «ابزار را به‌هرحال روشن کن» را زده باشد (B2)
+    engine.simple_mode = model_diagnose.is_tiny(settings) and not bool(getattr(settings, "ai_force_tools", False))
+    return engine

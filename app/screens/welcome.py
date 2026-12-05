@@ -5,6 +5,7 @@ from __future__ import annotations
 import flet as ft
 
 from app import theme
+from app.core import cloud_sync, paths
 from app.i18n import t
 from app.screens import common
 
@@ -32,6 +33,14 @@ def build(page: ft.Page, lang: str, initial_name: str, on_next) -> ft.Control:
         on_next(name)
 
     name_field.on_submit = handle_next
+
+    # D1: در اولین اجرا هم بگو اگر پوشه‌یِ داده روی OneDrive/Dropbox/… است
+    cloud = cloud_sync.detect(paths.resolve_data_dir()[0])
+    cloud_banner = (
+        [common.info_banner(t("data.cloud.warn", lang, provider=cloud) + "\n" + t("data.cloud.how", lang, provider=cloud), "danger", key="welcome_cloud_warning")]
+        if cloud
+        else []
+    )
 
     hero = ft.Column(
         horizontal_alignment=ft.CrossAxisAlignment.CENTER,
@@ -61,6 +70,7 @@ def build(page: ft.Page, lang: str, initial_name: str, on_next) -> ft.Control:
             controls=[
                 ft.Text(t("welcome.title", lang), size=17, weight=ft.FontWeight.W_600),
                 ft.Text(t("welcome.intro_body", lang), size=13, color=theme.text_secondary(page)),
+                *cloud_banner,
                 ft.Container(height=2),
                 name_field,
                 error_text,

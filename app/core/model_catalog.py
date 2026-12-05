@@ -51,6 +51,15 @@ class ModelEntry:
     # ۱٫۲٫۰: ``verified=False`` یعنی نام/لینکِ مخزن از منبعِ رسمی است ولی SHA-256 و حجمِ دقیقِ فایل از پیش اندازه‌گیری
     # نشده؛ حجم تقریبی است، هشِ مرجع نداریم و فقط از منبعِ رسمی (یا آینه‌ی شخصیِ خودِ کاربر) دانلود می‌شود.
     verified: bool = True
+    # A7 (۱.۲.۳): آیا لایسنسِ مدل فروشِ تجاری را آزاد می‌گذارد؟ True = آزاد (مثلِ Apache-2.0)، False = غیرتجاری،
+    # None = شرط دارد یا تأیید نشده («نیازِ بررسیِ مالک»). فقط True می‌تواند «پیشنهادِ ما» شود (حالتِ فروشگاه).
+    commercial_ok: Optional[bool] = None
+    license_url: str = ""
+
+    @property
+    def sale_status(self) -> str:
+        """«ok» (آزاد) | «no» (غیرتجاری) | «check» (شرط دارد یا تأیید نشده)."""
+        return "ok" if self.commercial_ok is True else "no" if self.commercial_ok is False else "check"
 
     @property
     def size_gb(self) -> float:
@@ -99,6 +108,8 @@ class ModelEntry:
 ENTRIES: list[ModelEntry] = [
     ModelEntry(
         id="qwen35-2b",
+        commercial_ok=True,
+        license_url="https://huggingface.co/Qwen/Qwen3.5-2B",
         family="Qwen3.5",
         params="2B",
         quant="Q4_K_S",
@@ -118,6 +129,8 @@ ENTRIES: list[ModelEntry] = [
     ),
     ModelEntry(
         id="qwen25-3b",
+        commercial_ok=False,
+        license_url="https://huggingface.co/Qwen/Qwen2.5-3B-Instruct",
         family="Qwen2.5",
         params="3B",
         quant="Q4_K_M",
@@ -138,6 +151,8 @@ ENTRIES: list[ModelEntry] = [
     ),
     ModelEntry(
         id="qwen35-4b",
+        commercial_ok=True,
+        license_url="https://huggingface.co/Qwen/Qwen3.5-4B",
         family="Qwen3.5",
         params="4B",
         quant="Q4_K_M",
@@ -157,6 +172,8 @@ ENTRIES: list[ModelEntry] = [
     ),
     ModelEntry(
         id="qwen3-4b-instruct",
+        commercial_ok=True,
+        license_url="https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507",
         family="Qwen3",
         params="4B",
         quant="Q4_K_M",
@@ -176,6 +193,8 @@ ENTRIES: list[ModelEntry] = [
     ),
     ModelEntry(
         id="qwen25-7b",
+        commercial_ok=True,
+        license_url="https://huggingface.co/Qwen/Qwen2.5-7B-Instruct",
         family="Qwen2.5",
         params="7B",
         quant="Q4_K_M",
@@ -195,6 +214,8 @@ ENTRIES: list[ModelEntry] = [
     ),
     ModelEntry(
         id="qwen35-9b",
+        commercial_ok=True,
+        license_url="https://huggingface.co/Qwen/Qwen3.5-9B",
         family="Qwen3.5",
         params="9B",
         quant="Q4_K_M",
@@ -218,6 +239,8 @@ ENTRIES: list[ModelEntry] = [
     # با «راستی‌آزمایی» نمایش داده می‌شود تا با صفحه‌ی مخزن مقایسه کنی.
     ModelEntry(
         id="qwen25-05b",
+        commercial_ok=True,
+        license_url="https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct",
         family="Qwen2.5",
         params="0.5B",
         quant="Q4_K_M",
@@ -240,6 +263,8 @@ ENTRIES: list[ModelEntry] = [
     ),
     ModelEntry(
         id="qwen3-06b",
+        commercial_ok=True,
+        license_url="https://huggingface.co/Qwen/Qwen3-0.6B",
         family="Qwen3",
         params="0.6B",
         quant="Q8_0",
@@ -262,6 +287,8 @@ ENTRIES: list[ModelEntry] = [
     ),
     ModelEntry(
         id="qwen25-15b",
+        commercial_ok=True,
+        license_url="https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct",
         family="Qwen2.5",
         params="1.5B",
         quant="Q4_K_M",
@@ -282,6 +309,8 @@ ENTRIES: list[ModelEntry] = [
     ),
     ModelEntry(
         id="gemma2-2b",
+        commercial_ok=None,
+        license_url="https://ai.google.dev/gemma/terms",
         family="Gemma 2",
         params="2B",
         quant="Q4_K_M",
@@ -303,6 +332,8 @@ ENTRIES: list[ModelEntry] = [
     ),
     ModelEntry(
         id="llama32-3b",
+        commercial_ok=None,
+        license_url="https://www.llama.com/llama3_2/license/",
         family="Llama 3.2",
         params="3B",
         quant="Q4_K_M",
@@ -324,6 +355,8 @@ ENTRIES: list[ModelEntry] = [
     ),
     ModelEntry(
         id="gemma2-9b",
+        commercial_ok=None,
+        license_url="https://ai.google.dev/gemma/terms",
         family="Gemma 2",
         params="9B",
         quant="Q4_K_M",
@@ -345,6 +378,8 @@ ENTRIES: list[ModelEntry] = [
     ),
     ModelEntry(
         id="aya-expanse-8b",
+        commercial_ok=False,
+        license_url="https://huggingface.co/CohereLabs/aya-expanse-8b",
         family="Aya Expanse",
         params="8B",
         quant="Q4_K_M",
@@ -366,6 +401,8 @@ ENTRIES: list[ModelEntry] = [
     ),
     ModelEntry(
         id="qwen25-14b",
+        commercial_ok=True,
+        license_url="https://huggingface.co/Qwen/Qwen2.5-14B-Instruct",
         family="Qwen2.5",
         params="14B",
         quant="Q4_K_M",
@@ -473,6 +510,13 @@ def fit_state(hw: HardwareInfo, entry: ModelEntry, path_free_gb: Optional[float]
     return "no"
 
 
+def shop_state(entry: ModelEntry, state: str, for_sale: bool = True) -> str:
+    """در حالتِ فروشگاه، مدلی که فروشِ تجاری‌اش آزاد نیست «پیشنهادِ ما» نمی‌شود (می‌ماند «قابلِ‌قبول»)."""
+    if for_sale and state == "recommended" and entry.commercial_ok is not True:
+        return "ok"
+    return state
+
+
 def ranked_for(hw: HardwareInfo, path_free_gb: Optional[float] = None) -> list:
     """همه‌ی مدل‌ها، از مناسبِ این سیستم به سمتِ نامناسب: ``[(ModelEntry, state), ...]``."""
     order = {"recommended": 0, "ok": 1, "tight": 2, "no": 3}
@@ -481,13 +525,13 @@ def ranked_for(hw: HardwareInfo, path_free_gb: Optional[float] = None) -> list:
     return [(e, fit_state(hw, e, path_free_gb)) for _v, _s, _q, _z, e in scored]
 
 
-def recommend(hw: HardwareInfo, path_free_gb: Optional[float] = None) -> Optional[ModelEntry]:
+def recommend(hw: HardwareInfo, path_free_gb: Optional[float] = None, for_sale: bool = True) -> Optional[ModelEntry]:
     """پیشنهادِ اصلی: بهترینِ کیفیتی که روی این سیستم راحت جا می‌شه.
 
     روی سیستم‌هایِ مرزی، کم‌حجم‌ترینِ گزینه‌ی «جا شونده» پیشنهاد می‌شه؛ اگه رم شناسایی نشد هم
     هرگز چیزی سنگین‌تر از توانِ واقعی سیستم پیشنهاد نمی‌شه."""
     for state in ("recommended", "ok", "tight"):
-        candidates = [e for e in ENTRIES if e.verified and fit_state(hw, e, path_free_gb) == state]
+        candidates = [e for e in ENTRIES if e.verified and fit_state(hw, e, path_free_gb) == state and (not for_sale or e.commercial_ok is True)]
         if candidates:
             if state == "tight":
                 candidates.sort(key=lambda e: e.size_bytes)

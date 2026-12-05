@@ -1,7 +1,7 @@
 """«روش‌هایِ ارسال»: فهرستِ خودِ مالک از روش‌ها/هزینه‌ها — پیش‌فرضِ خالی یعنی هیچ‌چیز عوض نمی‌شه.
 
 هر ردیف ``{id, name, price_irr, free_over_irr, active}`` است. ``free_over_irr`` آستانه‌ای است که اگر
-جمعِ کلِ سبد (بعد از تخفیف) از آن بیشتر/مساوی باشد، هزینه صفر حساب می‌شه. هیچ مبلغی اینجا به سفارش
+جمعِ کلِ سبد (بعد از تخفیف) از آن بیشتر/مساوی باشه، هزینه صفر حساب می‌شه. هیچ مبلغی اینجا به سفارش
 اضافه نمی‌شه — فقط تعریف؛ تصمیم‌گیریِ واقعی داخلِ ``shop_flow`` و ``orders`` انجام می‌شه.
 """
 
@@ -18,7 +18,7 @@ from app.screens import common
 _S = {
     "title": {"fa": "🚚 روش‌هایِ ارسال", "en": "🚚 Shipping methods"},
     "intro": {
-        "fa": "تا وقتی اینجا هیچ روشِ فعالی نباشد، هیچ سفارشی هزینه‌ی ارسال نمی‌گیرد و از مشتری هیچ سؤالی پرسیده نمی‌شود. یک روش اضافه کن تا فعال شود.",
+        "fa": "تا وقتی اینجا هیچ روشِ فعالی نباشه، هیچ سفارشی هزینه‌ی ارسال نمی‌گیره و از مشتری هیچ سؤالی پرسیده نمی‌شه. یک روش اضافه کن تا فعال شود.",
         "en": "While no method here is active, no order ever gets a shipping cost and customers are never asked. Add a method to turn it on.",
     },
     "name": {"fa": "نامِ روش (مثلاً «پست پیشتاز»)", "en": "Method name (e.g. “Postal service”)"},
@@ -35,8 +35,8 @@ _S = {
     "added": {"fa": "روشِ ارسال اضافه شد.", "en": "Shipping method added."},
     "removed": {"fa": "روشِ ارسال حذف شد.", "en": "Shipping method removed."},
     "need_name": {"fa": "اول یک نام برایِ روش بنویس.", "en": "Write a name for the method first."},
-    "need_price": {"fa": "هزینه باید یک عددِ ریالیِ صحیح باشد.", "en": "The cost must be a valid RIAL number."},
-    "too_many": {"fa": "بیش از {n} روشِ ارسال نمی‌شه گذاشت — اول یکی را حذف کن.", "en": "At most {n} methods — remove one first."},
+    "need_price": {"fa": "هزینه باید یک عددِ ریالیِ صحیح باشه.", "en": "The cost must be a valid RIAL number."},
+    "too_many": {"fa": "بیش از {n} روشِ ارسال نمی‌شه گذاشت — اول یکی رو حذف کن.", "en": "At most {n} methods — remove one first."},
 }
 
 MAX_NAME = 60

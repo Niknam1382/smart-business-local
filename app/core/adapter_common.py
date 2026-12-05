@@ -5,6 +5,10 @@ from __future__ import annotations
 import asyncio
 from dataclasses import dataclass
 from typing import Any, Awaitable, Optional
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 STATE_STOPPED = "stopped"
 STATE_CONNECTING = "connecting"  # در حال اتصال یا تلاش دوباره بعد از قطعی (خطای گذرا)
@@ -67,7 +71,7 @@ async def run_until_stop(awaitable: Awaitable, stop_event: asyncio.Event) -> Any
     try:
         await task
     except (asyncio.CancelledError, Exception):  # noqa: BLE001
-        pass
+        logger.warning("خطایِ نادیده‌گرفته‌شده در run_until_stop", exc_info=True)
     return STOPPED
 
 

@@ -2,7 +2,7 @@
 و تاریخچه‌ی ارسال‌ها با پیشرفتِ زنده و توقف/ادامه/لغو.
 
 بی‌خطر به‌صورتِ پیش‌فرض: فقط به مشتریانی که خودشان پیام داده‌اند و بلاک/لغو (/stop) نکرده‌اند؛ پانویسِ «برای توقف /stop» روشن؛ سقفِ روزانه؛
-نرخِ امنِ ارسال؛ ارسالِ بعدی تا تمامِ ارسالِ قبلی ممکن نیست. ارسالِ واقعی را موتورِ داخلِ لوپِ ربات‌ها انجام می‌دهد (این صفحه فقط صف را می‌سازد).
+نرخِ امنِ ارسال؛ ارسالِ بعدی تا تمامِ ارسالِ قبلی ممکن نیست. ارسالِ واقعی رو موتورِ داخلِ لوپِ ربات‌ها انجام می‌ده (این صفحه فقط صف رو می‌سازد).
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ from app.core.bot_manager import BotManagerError
 from app.screens import common
 from app.screens.live import LiveRefresher
 from app.screens.common import fit_width
+from types import SimpleNamespace
 
 logger = logging.getLogger(__name__)
 
@@ -61,13 +62,17 @@ _S = {
     "who_none": ("با این فیلترها هیچ مشتریِ مجازی نیست.", "No eligible customers match these filters."),
     "who_note": ("فقط کسانی که پیام داده‌اند و بلاک/لغو نکرده‌اند.", "Only people who have messaged you and haven't been blocked or opted out."),
     "preview": ("پیش‌نمایش", "Preview"),
-    "preview_empty": ("(متنِ پیام را بنویس تا اینجا ببینی)", "(type your message to preview it here)"),
+    "preview_empty": ("(متنِ پیام رو بنویس تا اینجا ببینی)", "(type your message to preview it here)"),
     "test": ("ارسالِ آزمایشی به خودم", "Send a test to myself"),
     "start": ("شروعِ ارسال…", "Start sending…"),
     "confirm_text": ("این پیام برای {n} نفر فرستاده می‌شه و برگشت‌پذیر نیست (فقط می‌تونی متوقف/لغو کنی). مطمئنی؟", "This message goes to {n} people and cannot be recalled (you can only pause/cancel). Sure?"),
+    "spam_reminder": (
+        "یادآوری: تلگرام و بله برای پیامِ انبوه و تبلیغاتی قاعده‌یِ ضداسپم دارن و ممکنه ربات رو محدود یا مسدود کنن. فقط به مشتری‌هایی بفرست که خودشون با ربات حرف زدن و پیامت براشون ارزش داره. سقفِ روزانه‌یِ خودت: {cap} پیامِ همگانی در روز.",
+        "Reminder: Telegram and Bale have anti-spam rules for mass or promotional messages and may limit or block the bot. Only send to customers who have talked to the bot themselves and only when the message is useful to them. Your own daily limit: {cap} broadcasts per day.",
+    ),
     "confirm_yes": ("بله، بفرست", "Yes, send"),
     "confirm_no": ("انصراف", "Cancel"),
-    "started": ("✅ ارسالِ #{id} شروع شد. پیشرفتش را پایین می‌بینی.", "✅ Broadcast #{id} started. Follow its progress below."),
+    "started": ("✅ ارسالِ #{id} شروع شد. پیشرفتش رو پایین می‌بینی.", "✅ Broadcast #{id} started. Follow its progress below."),
     "started_off": ("ارسال در صف است ولی ربات‌ها خاموشن؛ با روشن‌شدنشان شروع می‌شه.", "It's queued, but the bots are off; it starts when you turn them on."),
     "test_ok": ("✅ پیامِ آزمایشی برایت فرستاده شد ({where}).", "✅ Test message sent to you ({where})."),
     "test_fail": ("❌ {where}: {detail}", "❌ {where}: {detail}"),
@@ -109,23 +114,36 @@ def _fmt_time(ts: int) -> str:
         return ""
 
 
-def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple:
+def _build_part1(ctx):
+    lang = ctx.lang
+    manager = ctx.manager
+    page = ctx.page
+    settings = ctx.settings
     secondary = theme.text_secondary(page)
+    ctx.secondary = secondary
     svc = manager.broadcasts
+    ctx.svc = svc
     ui = {"photo": "", "confirm": False, "armed": None}
+    ctx.ui = ui
     preview_lang = "en" if lang == "en" else "fa"
 
     # ----------------------------------------------------------------- کنترل‌ها ----
     notice = ft.Text("", key="bc_notice", size=12.5, visible=False, selectable=True)
+    ctx.notice = notice
     text_tf = ft.TextField(
         key="bc_text", label=S("text", lang), hint_text=S("text_hint", lang), multiline=True, min_lines=4, max_lines=10,
         max_length=bc.MAX_TEXT, border_radius=10,
     )
+    ctx.text_tf = text_tf
     photo_label = ft.Text(S("photo_none", lang), key="bc_photo_label", size=12.5, color=secondary)
     photo_buttons = ft.Row(spacing=8, wrap=True, vertical_alignment=ft.CrossAxisAlignment.CENTER)
+    ctx.photo_buttons = photo_buttons
     btn_label_tf = ft.TextField(key="bc_button_label", label=S("btn_label", lang), border_radius=10, width=240, max_length=bc.MAX_BUTTON_LABEL)
+    ctx.btn_label_tf = btn_label_tf
     btn_url_tf = ft.TextField(key="bc_button_url", label=S("btn_url", lang), hint_text="https://…", border_radius=10, width=fit_width(page, 360))
+    ctx.btn_url_tf = btn_url_tf
     footer_sw = ft.Switch(key="bc_footer", label=S("footer", lang), value=bool(getattr(settings, "broadcast_footer_enabled", True)))
+    ctx.footer_sw = footer_sw
 
     def dd(key: str, label: str, group: str, values: list, width: int = 190) -> ft.Dropdown:
         return ft.Dropdown(
@@ -138,19 +156,33 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple:
         options=[ft.DropdownOption(key="", text=S("platform.all", lang)),
                  *[ft.DropdownOption(key=p, text=S(f"platform.{p}", lang)) for p in bc.PLATFORMS]],
     )
+    ctx.platform_dd = platform_dd
     purchase_dd = dd("bc_purchase", S("purchase", lang), "purchase", list(bc.PURCHASES), 190)
+    ctx.purchase_dd = purchase_dd
     activity_dd = dd("bc_activity", S("activity", lang), "activity", list(bc.ACTIVITIES), 230)
+    ctx.activity_dd = activity_dd
     language_dd = dd("bc_language", S("language", lang), "language", ["all", "fa", "en", "other"], 150)
+    ctx.language_dd = language_dd
     tag_tf = ft.TextField(key="bc_tag", label=S("tag", lang), border_radius=10, width=180, max_length=64)
+    ctx.tag_tf = tag_tf
     who_text = ft.Text("", key="bc_who", size=13.5, weight=ft.FontWeight.W_600)
+    ctx.who_text = who_text
     preview_box = ft.Container(key="bc_preview", padding=ft.Padding.symmetric(horizontal=14, vertical=10), border_radius=12, bgcolor=theme.alpha(theme.PRIMARY, 0x14), width=420)
+    ctx.preview_box = preview_box
     confirm_text = ft.Text("", key="bc_confirm_text", size=13, color=theme.WARNING)
+    ctx.confirm_text = confirm_text
+    spam_reminder = ft.Text("", key="bc_spam_reminder", size=12, color=theme.text_secondary(page), selectable=True)  # H4
+    ctx.spam_reminder = spam_reminder
     confirm_row = ft.Container(key="bc_confirm_row", visible=False, padding=12, border_radius=10, bgcolor=theme.alpha(theme.WARNING, 0x14))
+    ctx.confirm_row = confirm_row
     history_col = ft.Column(key="bc_history", spacing=10)
+    ctx.history_col = history_col
     bots_banner = ft.Container(key="bc_bots_off", visible=False, padding=ft.Padding.symmetric(horizontal=16, vertical=10), border_radius=10, bgcolor=theme.alpha(theme.WARNING, 0x14))
+    ctx.bots_banner = bots_banner
 
     def show(text: str, ok: bool = True) -> None:
         notice.value, notice.color, notice.visible = text, theme.SUCCESS if ok else theme.DANGER, bool(text)
+    ctx.show = show
 
     # --------------------------------------------------------------- مقدارِ فرم ----
     def audience() -> bc.Audience:
@@ -160,9 +192,11 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple:
             platform=platform_dd.value or "", purchase=purchase_dd.value or bc.PURCHASE_ALL,
             activity=activity_dd.value or bc.ACTIVITY_ALL, tag=tag_tf.value or "", language=pick(language_dd.value),
         )
+    ctx.audience = audience
 
     def content() -> bc.Content:
         return bc.Content(text_tf.value or "", ui["photo"], btn_label_tf.value or "", btn_url_tf.value or "", bool(footer_sw.value))
+    ctx.content = content
 
     # ------------------------------------------------------------------ نمایش ----
     def refresh_who() -> None:
@@ -176,6 +210,7 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple:
             return
         detail = " (" + " · ".join(f"{S('platform.' + p, lang)} {n}" for p, n in s.per_platform.items()) + ")" if len(s.per_platform) > 1 else ""
         who_text.value, who_text.color = S("who", lang, n=s.total, detail=detail), theme.PRIMARY
+    ctx.refresh_who = refresh_who
 
     def refresh_preview() -> None:
         c = content()
@@ -187,6 +222,7 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple:
         if c.button_label:
             lines.append(ft.Container(padding=ft.Padding.symmetric(horizontal=12, vertical=6), border_radius=8, bgcolor=theme.alpha(theme.PRIMARY, 0x1E), content=ft.Text(c.button_label, size=12.5, color=theme.PRIMARY)))
         preview_box.content = ft.Column(spacing=6, tight=True, controls=lines)
+    ctx.refresh_preview = refresh_preview
 
     def refresh_photo_ui() -> None:
         photo_label.value = ui["photo"].replace("\\", "/").rsplit("/", 1)[-1] if ui["photo"] else S("photo_none", lang)
@@ -195,6 +231,7 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple:
             *([common.text(S("photo_remove", lang), key="bc_photo_clear", on_click=clear_photo)] if ui["photo"] else []),
             photo_label,
         ]
+    ctx.refresh_photo_ui = refresh_photo_ui
 
     def refresh_form(_e=None) -> None:
         ui["confirm"] = False
@@ -202,11 +239,13 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple:
         refresh_who()
         refresh_preview()
         page.update()
+    ctx.refresh_form = refresh_form
 
     def refresh_banner() -> None:
         running = manager.is_running()
         bots_banner.visible = not running
         bots_banner.content = ft.Row(spacing=8, controls=[ft.Icon(ft.Icons.INFO_OUTLINE_ROUNDED, color=theme.WARNING, size=18), ft.Text(S("bots_off", lang), size=13, color=theme.WARNING)])
+    ctx.refresh_banner = refresh_banner
 
     # ------------------------------------------------------------------- عکس ----
     def set_photo(path: str) -> bool:
@@ -238,6 +277,30 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple:
         refresh_photo_ui()
         refresh_form()
 
+
+def _build_part2(ctx):
+    audience = ctx.audience
+    btn_label_tf = ctx.btn_label_tf
+    btn_url_tf = ctx.btn_url_tf
+    confirm_row = ctx.confirm_row
+    confirm_text = ctx.confirm_text
+    content = ctx.content
+    history_col = ctx.history_col
+    lang = ctx.lang
+    manager = ctx.manager
+    page = ctx.page
+    refresh_banner = ctx.refresh_banner
+    refresh_photo_ui = ctx.refresh_photo_ui
+    refresh_preview = ctx.refresh_preview
+    refresh_who = ctx.refresh_who
+    secondary = ctx.secondary
+    settings = ctx.settings
+    show = ctx.show
+    spam_reminder = ctx.spam_reminder
+    svc = ctx.svc
+    text_tf = ctx.text_tf
+    ui = ctx.ui
+
     # ----------------------------------------------------------------- اقدام‌ها ----
     def on_test(_e=None) -> None:
         try:
@@ -265,6 +328,7 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple:
             common.run_on_ui(page, lambda: (show(text, good_flag), page.update()))
 
         page.run_thread(work)
+    ctx.on_test = on_test
 
     def on_start(_e=None) -> None:
         try:
@@ -278,9 +342,11 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple:
             return
         ui["confirm"] = True
         confirm_text.value = S("confirm_text", lang, n=s.total)
+        spam_reminder.value = S("spam_reminder", lang, cap=svc.cap())
         confirm_row.visible = True
         show("", True)
         page.update()
+    ctx.on_start = on_start
 
     def on_confirm(_e=None) -> None:
         try:
@@ -300,11 +366,13 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple:
         refresh_who()
         render_history(force=True)
         page.update()
+    ctx.on_confirm = on_confirm
 
     def on_cancel_confirm(_e=None) -> None:
         ui["confirm"] = False
         confirm_row.visible = False
         page.update()
+    ctx.on_cancel_confirm = on_cancel_confirm
 
     # -------------------------------------------------------------- تاریخچه ----
     last = {"snap": None}
@@ -360,6 +428,7 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple:
                 )
             )
         history_col.controls = items
+    ctx.render_history = render_history
 
     def act(fn, bid: int) -> None:
         fn(bid)
@@ -377,7 +446,47 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple:
 
     # --------------------------------------------------------------- تنظیمات ----
     cap_tf = ft.TextField(key="bc_cap", label=S("cap", lang), border_radius=10, width=fit_width(page, 300), value=str(svc.cap()))
+    ctx.cap_tf = cap_tf
     rate_tg_tf = ft.TextField(key="bc_rate_tg", label=S("rate_tg", lang), border_radius=10, width=fit_width(page, 300), value=str(int(getattr(settings, "broadcast_rate_telegram", 20))))
+    ctx.rate_tg_tf = rate_tg_tf
+
+
+def _build_part3(ctx):
+    activity_dd = ctx.activity_dd
+    bots_banner = ctx.bots_banner
+    btn_label_tf = ctx.btn_label_tf
+    btn_url_tf = ctx.btn_url_tf
+    cap_tf = ctx.cap_tf
+    confirm_row = ctx.confirm_row
+    confirm_text = ctx.confirm_text
+    footer_sw = ctx.footer_sw
+    history_col = ctx.history_col
+    lang = ctx.lang
+    language_dd = ctx.language_dd
+    notice = ctx.notice
+    on_cancel_confirm = ctx.on_cancel_confirm
+    on_confirm = ctx.on_confirm
+    on_start = ctx.on_start
+    on_test = ctx.on_test
+    page = ctx.page
+    photo_buttons = ctx.photo_buttons
+    platform_dd = ctx.platform_dd
+    preview_box = ctx.preview_box
+    purchase_dd = ctx.purchase_dd
+    rate_tg_tf = ctx.rate_tg_tf
+    refresh_form = ctx.refresh_form
+    refresh_photo_ui = ctx.refresh_photo_ui
+    refresh_preview = ctx.refresh_preview
+    refresh_who = ctx.refresh_who
+    render_history = ctx.render_history
+    save_callback = ctx.save_callback
+    secondary = ctx.secondary
+    settings = ctx.settings
+    spam_reminder = ctx.spam_reminder
+    tag_tf = ctx.tag_tf
+    text_tf = ctx.text_tf
+    ui = ctx.ui
+    who_text = ctx.who_text
     rate_bale_tf = ft.TextField(key="bc_rate_bale", label=S("rate_bale", lang), border_radius=10, width=fit_width(page, 300),
                                 value=str(int(getattr(settings, "broadcast_rate_bale", bc.DEFAULT_RATES["bale"]))))
     footer_default_sw = ft.Switch(key="bc_footer_default", label=S("footer_default", lang), value=bool(getattr(settings, "broadcast_footer_enabled", True)))
@@ -428,14 +537,15 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple:
     )
 
     # ---------------------------------------------------------------- اتصال‌ها ----
-    for control in (text_tf, btn_label_tf, btn_url_tf, tag_tf):
-        control.on_change = refresh_form
+    for ctx.control in (text_tf, btn_label_tf, btn_url_tf, tag_tf):
+        ctx.control.on_change = refresh_form
     footer_sw.on_change = refresh_form
-    for control in (platform_dd, purchase_dd, activity_dd, language_dd):
-        control.on_select = refresh_form
+    for ctx.control in (platform_dd, purchase_dd, activity_dd, language_dd):
+        ctx.control.on_select = refresh_form
 
     confirm_row.content = ft.Column(spacing=8, controls=[
         confirm_text,
+        spam_reminder,
         ft.Row(spacing=8, controls=[
             common.primary(S("confirm_yes", lang), key="bc_confirm", icon=ft.Icons.SEND_ROUNDED, on_click=on_confirm),
             common.text(S("confirm_no", lang), key="bc_confirm_no", on_click=on_cancel_confirm),
@@ -480,8 +590,9 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple:
     def cleanup() -> None:
         refresher.stop()
         bc.delete_photo(ui["photo"])  # عکسِ انتخاب‌شده‌ای که هیچ‌وقت ارسال نشد
+    ctx.cleanup = cleanup
 
-    control = common.screen_frame(
+    ctx.control = common.screen_frame(
         page,
         common.page_header(page, ft.Icons.CAMPAIGN_ROUNDED, S("title", lang), S("subtitle", lang)),
         [
@@ -493,4 +604,12 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple:
         ],
         key="broadcast_page",
     )
-    return control, cleanup
+
+
+def build(page: ft.Page, lang: str, settings, save_callback, manager) -> tuple:
+    ctx = SimpleNamespace(lang=lang, manager=manager, page=page, save_callback=save_callback, settings=settings)
+    _build_part1(ctx)
+    _build_part2(ctx)
+    _build_part3(ctx)
+    cleanup = ctx.cleanup
+    return ctx.control, cleanup

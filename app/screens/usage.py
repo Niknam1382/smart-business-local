@@ -1,9 +1,9 @@
 """صفحه‌ی «مصرفِ هوش مصنوعی» — فقط محلی: شمارشِ پیام/توکن، زمانِ پاسخ، سقف‌هایِ روزانه و کلیدِ خاموشی.
 
-در نسخه‌ی ۱.۰.۰ خبری از دلار/تومان/نرخِ ارز/بودجه نیست — مدل محلی پولی مصرف نمی‌کند؛
-مصرفِ واقعیِ فروشنده **زمانِ CPU** است، پس این صفحه می‌گوید هر پاسخ چقدر طول می‌کشد،
+در نسخه‌ی ۱.۰.۰ خبری از دلار/تومان/نرخِ ارز/بودجه نیست — مدل محلی پولی مصرف نمی‌کنه؛
+مصرفِ واقعیِ فروشنده **زمانِ CPU** است، پس این صفحه می‌گه هر پاسخ چقدر طول می‌کشه،
 هر ۱۰۰۰ توکن رویِ همین سیستم چنده، و امروز چند پیام به مدل داده‌ای نسبت به سقف‌ها.
-عددها از ردیف‌های واقعیِ ``ai_calls`` می‌آیند؛ هر جا شمارنده نباشد «تخمینی» نوشته می‌شود.
+عددها از ردیف‌های واقعیِ ``ai_calls`` می‌آیند؛ هر جا شمارنده نباشه «تخمینی» نوشته می‌شه.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from app.screens import common
 
 _S = {
     "title": ("مصرفِ هوش مصنوعی", "AI usage"),
-    "subtitle": ("هوش مصنوعیِ محلی پولی مصرف نمی‌کند؛ اینجا ببین چقدر توکن و چقدر زمانِ پردازنده می‌خواد.", "A local AI costs no money — see here how many tokens and how much CPU time it uses."),
+    "subtitle": ("هوش مصنوعیِ محلی پولی مصرف نمی‌کنه؛ اینجا ببین چقدر توکن و چقدر زمانِ پردازنده می‌خواد.", "A local AI costs no money — see here how many tokens and how much CPU time it uses."),
     "today": ("امروز", "Today"), "d7": ("۷ روز", "7 days"), "d30": ("۳۰ روز", "30 days"), "all": ("کل", "All time"),
     "period_line": ("{calls} پاسخ · {tokens} توکن", "{calls} replies · {tokens} tokens"),
     "avg": ("میانگینِ هر پاسخ: {p} توکنِ ورودی + {c} توکنِ خروجی (۳۰ روزِ اخیر){est}", "Per reply average: {p} input + {c} output tokens (last 30 days){est}"),
@@ -31,7 +31,7 @@ _S = {
     "caps_title": ("سقف‌ها و کنترل", "Caps & control"),
     "caps_line": ("امروز {used} پاسخ از سقفِ روزانه‌ی {cap}", "Today: {used} replies of the daily cap {cap}"),
     "caps_line_none": ("امروز {used} پاسخ — سقفِ روزانه‌ای تنظیم نشده (۰ = بدونِ سقف).", "Today: {used} replies — no daily cap set (0 = unlimited)."),
-    "kill_on": ("🛑 کلیدِ خاموشیِ اضطراری روشن است — ربات الان با هوش مصنوعی جواب نمی‌دهد.", "🛑 The emergency kill switch is ON — the bot is not answering with AI right now."),
+    "kill_on": ("🛑 کلیدِ خاموشیِ اضطراری روشن است — ربات الان با هوش مصنوعی جواب نمی‌ده.", "🛑 The emergency kill switch is ON — the bot is not answering with AI right now."),
     "cap_chat": ("سقفِ پاسخ به هر مشتری در روز", "Replies per customer per day"),
     "cap_total": ("سقفِ کلِ پاسخ‌ها در روز", "Total replies per day"),
     "kill": ("خاموش‌کردنِ اضطراریِ همه‌ی پاسخ‌های AI", "Emergency stop for all AI replies"),
@@ -43,9 +43,9 @@ _S = {
     "top_line": ("{p}:{c} — {k} پاسخ · {t} توکن", "{p}:{c} — {k} replies · {t} tokens"),
     "breakdown": ("ورودیِ هر پاسخ از چه تشکیل شده؟ (میانگین، تخمینی)", "What makes up each reply's input? (average, estimated)"),
     "breakdown_line": ("پرامپت و قوانین: {s} · تاریخچه: {h} · پیامِ مشتری: {m}", "Prompt & rules: {s} · history: {h} · customer message: {m}"),
-    "tip_history": ("💡 بیشترِ ورودی تاریخچه‌ی گفتگوست؛ «چند پیام اخیر به خاطر بسپاره» را کم کن.", "💡 Most input is chat history; lower the remembered-message count."),
-    "tip_prompt": ("💡 پرامپت بلنده؛ کوتاه‌ترش کن یا بخش‌های بی‌استفاده را بردار — هر توکنِ اضافه یعنی زمانِ بیشتر.", "💡 The prompt is long; shorten it or drop unused parts — every extra token costs time."),
-    "save": ("ذخیره", "Save"), "saved_ok": ("✅ ذخیره شد.", "✅ Saved."), "bad": ("«{label}» باید عددِ معتبر باشد.", "“{label}” must be a valid number."),
+    "tip_history": ("💡 بیشترِ ورودی تاریخچه‌ی گفتگوست؛ «چند پیام اخیر به خاطر بسپاره» رو کم کن.", "💡 Most input is chat history; lower the remembered-message count."),
+    "tip_prompt": ("💡 پرامپت بلنده؛ کوتاه‌ترش کن یا بخش‌های بی‌استفاده رو بردار — هر توکنِ اضافه یعنی زمانِ بیشتر.", "💡 The prompt is long; shorten it or drop unused parts — every extra token costs time."),
+    "save": ("ذخیره", "Save"), "saved_ok": ("✅ ذخیره شد.", "✅ Saved."), "bad": ("«{label}» باید عددِ معتبر باشه.", "“{label}” must be a valid number."),
 }
 
 

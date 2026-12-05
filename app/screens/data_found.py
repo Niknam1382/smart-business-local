@@ -13,10 +13,14 @@ from app.core.data_probe import DataFootprint
 from app.core.friendly_errors import friendly_error
 from app.i18n import t
 from app.screens import common
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 
 def build(page: ft.Page, lang: str, footprint: DataFootprint, on_continue, on_fresh_start) -> ft.Control:
-    """``on_fresh_start(set_status)`` کارِ سنگین را انجام می‌ده و با ``set_status(text, ok)`` پیام می‌ده."""
+    """``on_fresh_start(set_status)`` کارِ سنگین رو انجام می‌ده و با ``set_status(text, ok)`` پیام می‌ده."""
     status = ft.Text("", key="found_status", size=12.5, visible=False)
     buttons: list = []
 
@@ -53,6 +57,7 @@ def build(page: ft.Page, lang: str, footprint: DataFootprint, on_continue, on_fr
             try:
                 on_fresh_start(safe_status)
             except Exception as exc:  # noqa: BLE001 — پیامِ روشن، نه کرش
+                logger.debug("خطایِ نادیده‌گرفته‌شده در work", exc_info=True)
                 error_text = t("found.error", lang, error=friendly_error(exc, lang))
                 common.run_on_ui(page, lambda: (lock(False), set_status(error_text, ok=False)))
 

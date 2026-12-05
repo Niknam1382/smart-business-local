@@ -1,35 +1,31 @@
 """«پروفایلِ ربات» (N17): متنِ بیوگرافیِ فروشنده + خطِ اعتبارِ قفل‌شده + وضعیتِ همگام‌سازی روی تلگرام.
 
 شفاف و بی‌خطر: خطِ اعتبار فقط‌خواندنی و همیشه دیده می‌شه؛ متنِ فعلیِ ربات بدونِ تأیید تغییر نمی‌کنه؛ بیشتر از ۱۲۰ کاراکتر
-کوتاه نمی‌شه (خطا می‌دهد).
+کوتاه نمی‌شه (خطا می‌ده).
 """
 
 from __future__ import annotations
 
 import logging
-import shutil
-from pathlib import Path
 
 import flet as ft
 
 from app import theme
-from app.core import bot_profile, paths
+from app.core import bot_profile
 from app.core.bot_manager import BotManagerError
 from app.screens import common
 
 logger = logging.getLogger(__name__)
 
-ICON_SOURCE = Path(__file__).resolve().parents[2] / "assets" / "icons" / "app-icon-512.png"
-
 _S = {
     "title": ("پروفایلِ ربات (بیوگرافی)", "Bot profile (bio)"),
     "intro": (
-        "این برنامه فقط لینکِ مخزنِ برنامه را به انتهایِ بیوگرافیِ ربات اضافه می‌کند. "
-        "فقط همین لینک، فقط در بیوگرافیِ ربات؛ هیچ‌چیزِ دیگری در پیام‌ها، سفارش‌ها و پرداخت‌ها اضافه نمی‌شود. متنِ خودت را می‌توانی کنارش بنویسی.",
+        "این برنامه فقط لینکِ مخزنِ برنامه رو به انتهایِ بیوگرافیِ ربات اضافه می‌کنه. "
+        "فقط همین لینک، فقط در بیوگرافیِ ربات؛ هیچ‌چیزِ دیگری در پیام‌ها، سفارش‌ها و پرداخت‌ها اضافه نمی‌شه. متنِ خودت رو می‌تونی کنارش بنویسی.",
         "This app only appends the app's repository link to the end of the bot's bio. "
         "Only that link, only in the bot's bio; nothing is added to messages, orders or payments. You can write your own text next to it.",
     ),
-    "text": ("متنِ بیوگرافیِ شما", "Your bio text"),
+    "text": ("متنِ بیوگرافیِ خودت", "Your bio text"),
     "credit": ("خطِ اعتبار (قفل‌شده)", "Credit line (locked)"),
     "preview": ("پیش‌نمایشِ نهایی", "Final preview"),
     "save": ("ذخیره و اعمال", "Save & apply"),
@@ -41,17 +37,13 @@ _S = {
     "st.none": ("هنوز ربات وصل/روشن نشده", "The bot is not connected/running yet"),
     "st.ok": ("✅ روی ربات اعمال شده", "✅ Applied on the bot"),
     "st.updated": ("✅ همین الان روی ربات اعمال شد", "✅ Just applied on the bot"),
-    "st.needs_confirm": ("⏸ منتظرِ تأییدِ شما (پایین)", "⏸ Waiting for your confirmation (below)"),
+    "st.needs_confirm": ("⏸ منتظرِ تأییدِ تو (پایین)", "⏸ Waiting for your confirmation (below)"),
     "st.too_long": ("⚠️ بیوگرافی {over} کاراکتر بلنده؛ کوتاهش کن", "⚠️ The bio is {over} characters too long; shorten it"),
     "st.retry": ("⏳ الان نشد؛ خودکار دوباره تلاش می‌شه", "⏳ Couldn't right now; it will retry automatically"),
     "confirm.title": ("بیوگرافیِ فعلیِ رباتت این‌ه:", "Your bot's current bio is:"),
     "confirm.body": ("با تأیید، خطِ اعتبار به انتهای همین متن اضافه می‌شه (متنِ خودت دست نمی‌خوره).", "If you confirm, the credit line is added to the end of this text (your text is untouched)."),
     "confirm.yes": ("تأیید و افزودنِ خطِ اعتبار", "Confirm and add the credit line"),
     "confirm.no": ("فعلاً نه", "Not now"),
-    "icon.title": ("پیشنهاد: آیکنِ برنامه رو عکسِ پروفایلِ ربات بگذار", "Tip: use the app icon as the bot's profile picture"),
-    "icon.save": ("ذخیره‌ی آیکن در پوشه‌ی داده", "Save the icon in the data folder"),
-    "icon.saved": ("آیکن ذخیره شد: {path}", "Icon saved: {path}"),
-    "icon.failed": ("ذخیره‌ی آیکن نشد.", "Couldn't save the icon."),
 }
 
 
@@ -110,6 +102,7 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager=None) -> ft
         try:
             return dict(manager.profile_reports()) if manager is not None else {}
         except Exception:  # noqa: BLE001
+            logger.debug("خطایِ نادیده‌گرفته‌شده در reports", exc_info=True)
             return {}
 
     def describe(report) -> str:
@@ -186,21 +179,6 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager=None) -> ft
     bio.on_change = on_change
     confirm_yes.on_click, confirm_no.on_click = on_confirm, on_decline
 
-    icon_note = ft.Text("", key="bio_icon_note", size=12, visible=False)
-
-    def on_save_icon(e=None) -> None:
-        try:
-            target = paths.get_app_data_dir() / "exports"
-            target.mkdir(parents=True, exist_ok=True)
-            destination = target / "smart-business-icon.png"
-            shutil.copyfile(ICON_SOURCE, destination)
-            icon_note.value, icon_note.color = S("icon.saved", lang, path=str(destination)), theme.SUCCESS
-            common.open_folder(target)
-        except OSError:
-            icon_note.value, icon_note.color = S("icon.failed", lang), theme.DANGER
-        icon_note.visible = True
-        page.update()
-
     update_preview()
     refresh_status()
     controls = [
@@ -215,15 +193,6 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager=None) -> ft
         ft.Row(spacing=8, wrap=True, controls=[ft.Button(key="bio_save", content=S("save", lang), icon=ft.Icons.CHECK_ROUNDED, on_click=on_save), ft.TextButton(key="bio_refresh", content=S("refresh", lang), on_click=lambda e: (refresh_status(), page.update()))]),
         note,
         st_tg,
-        ft.Row(
-            spacing=12,
-            vertical_alignment=ft.CrossAxisAlignment.CENTER,
-            controls=[
-                ft.Image(src=common.APP_ICON_ASSET, width=44, height=44, fit=ft.BoxFit.CONTAIN),
-                ft.Column(spacing=2, expand=True, controls=[ft.Text(S("icon.title", lang), size=12.5), ft.TextButton(key="bio_icon_save", content=S("icon.save", lang), on_click=on_save_icon)]),
-            ],
-        ),
-        icon_note,
     ]
     return common.card(
         page,

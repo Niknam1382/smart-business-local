@@ -13,6 +13,10 @@ from dataclasses import dataclass
 from typing import Awaitable, Callable, Optional
 
 from app.core import jalali
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 OK, WARN, FAIL, SKIP = "ok", "warn", "fail", "skip"
 CLOCK_SKEW_SECONDS = 120
@@ -42,6 +46,7 @@ async def http_server_time(url: str, timeout: float = 8.0) -> Optional[float]:
                 parsed = email.utils.parsedate(resp.headers.get("Date", ""))
                 return float(calendar.timegm(parsed)) if parsed else None
     except Exception:  # noqa: BLE001
+        logger.warning("خطایِ نادیده‌گرفته‌شده در http_server_time", exc_info=True)
         return None
 
 
@@ -107,6 +112,7 @@ async def run(
             try:
                 url = await webhook_probe(tg_token, proxies[0] if proxies else "")
             except Exception:  # noqa: BLE001
+                logger.warning("خطایِ نادیده‌گرفته‌شده در run", exc_info=True)
                 url = None
             if url:
                 out.append(Finding("webhook", FAIL, "تداخلِ webhook", "برای این ربات یک webhook فعاله و با دریافتِ پیام در برنامه تداخل داره (خطای ۴۰۹)؛ webhook را در BotFather/API حذف کن.", "ts-webhook"))

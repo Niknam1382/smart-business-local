@@ -83,3 +83,47 @@ def test_the_offer_is_silent_when_the_test_switch_is_on(monkeypatch):
     monkeypatch.setenv("SMART_BUSINESS_NO_GPU_OFFER", "1")
     gpu_offer._OFFERED["done"] = False  # noqa: SLF001
     assert gpu_offer.maybe_offer(Page(), "fa", settings(), lambda: None, pack=FakePack(status())) is False
+
+
+def test_later_while_downloading_shows_cancelling_locks_buttons_and_closes_only_after_real_stop(monkeypatch):
+    """۱٫۲٫۳: «بعداً» در حینِ دانلود نباید دیالوگ را بی‌صدا ببندد و دانلود پشتِ صحنه ادامه بدهد."""
+    monkeypatch.delenv("SMART_BUSINESS_NO_GPU_OFFER", raising=False)
+    gpu_offer._OFFERED["done"] = False  # noqa: SLF001
+    seen = {}
+
+    class RunPage(Page):
+        def __init__(self):
+            super().__init__()
+            self.jobs = []
+
+        def run_thread(self, fn):
+            self.jobs.append(fn)
+
+    class Pack(FakePack):
+        def install(self, settings=None, cuda="", progress_cb=None, cancel_cb=None, **kw):
+            progress_cb(1, 10, "download")  # شکلِ واقعیِ صدازننده: (done, total, phase)
+            seen["cancel_before"] = cancel_cb()
+            click(later_btn)
+            seen["cancel_after"] = cancel_cb()
+            seen["note_while_busy"] = note.value
+            seen["disabled"] = (install_btn.disabled, later_btn.disabled, never_btn.disabled)
+            seen["open_while_busy"] = getattr(dialog, "open", True)
+            return SimpleNamespace(cancelled=True, ok=False, verified="", rolled_back=False, detail="", restart_needed=False)
+
+    def click(btn):
+        btn.on_click(None)
+
+    page = RunPage()
+    pack = Pack(status())
+    assert gpu_offer.maybe_offer(page, "fa", settings(), lambda: None, pack=pack) is True
+    dialog = page.overlay[0]
+    install_btn, later_btn, never_btn = dialog.actions
+    note = dialog.content.content.controls[2]
+    click(install_btn)
+    assert len(page.jobs) == 1
+    page.jobs[0]()  # اجرای کارگر (همان‌جا و هم‌زمان)
+    assert seen["cancel_before"] is False and seen["cancel_after"] is True
+    assert "در حالِ لغو" in seen["note_while_busy"]
+    assert seen["disabled"] == (True, True, True)
+    assert seen["open_while_busy"] is not False  # هنوز بسته نشده
+    assert getattr(dialog, "open", None) is False  # بعد از پایانِ واقعی بسته شد

@@ -4,24 +4,24 @@
 
 * **کارت‌به‌کارت (دستی)**: شماره کارت و نام صاحب کارت مستقیم به مشتری نشون داده می‌شه
   (راز نیستن، پس رمزنگاری نمی‌شن). مشتری «پرداخت کردم» می‌زند و رسید (متن یا عکس)
-  می‌فرستد. برنامه مبلغِ رسید را با سفارش مقایسه می‌کند و به مالک هشدار می‌دهد، ولی
+  می‌فرستد. برنامه مبلغِ رسید رو با سفارش مقایسه می‌کنه و به مالک هشدار می‌ده، ولی
   **تأیید همیشه دستیِ خودِ توست** — پول در حسابِ خودت است و هیچ درگاهی نیست که از آن
   استعلام بگیری.
 * **بله‌پی**: درگاهِ پرداختِ بله. دو اعتبارنامه لازم است — توکنِ **رباتِ پرداختِ بله**
-  (از @balebotfather؛ این ربات فقط فاکتور می‌فرستد و هیچ چتی را پاسخ نمی‌دهد) و
+  (از @balebotfather؛ این ربات فقط فاکتور می‌فرستد و هیچ چتی رو پاسخ نمی‌ده) و
   **توکنِ کیف‌پول/درگاه** (provider token از بله). هر دو مثلِ کلیدِ API رمزنگاری می‌شن.
   مسیرِ پیش‌فرض «لینکِ مستقیم» است (createInvoiceLink — مشتری تلگرامی با یک کلیک
-  پرداخت می‌کند)؛ اگر بله لینک ندهد یا «دیپ‌لینک» را انتخاب کنی، لینکِ رباتِ پرداخت
+  پرداخت می‌کنه)؛ اگر بله لینک ندهد یا «دیپ‌لینک» رو انتخاب کنی، لینکِ رباتِ پرداخت
   (ble.ir/<bot>?start=pay_…) به مشتری داده می‌شه.
 
 بله دیگر پیام‌رسانِ ربات نیست؛ برای همین توکنِ آن **این‌جا** وارد می‌شه، نه در صفحه‌ی
 «ربات‌ها».
 
 بخش «رزرو و تأییدِ سفارش»: مدتِ رزروِ موجودی و تأییدِ خودکارِ پرداختِ *درگاهی*.
-دکمه‌های «تست اتصال» یک تماسِ آزمایشیِ واقعی می‌زنن و پیامِ دقیقِ خطا را نشون می‌دن.
+دکمه‌های «تست اتصال» یک تماسِ آزمایشیِ واقعی می‌زنن و پیامِ دقیقِ خطا رو نشون می‌دن.
 
 همه‌ی مقدارها زنده خونده می‌شن (همون شیء settings). تنها نکته: رباتِ پرداختِ بله با
-روشن‌شدنِ ربات‌ها بالا می‌آید — اگر توکن‌ها را بعد از روشن‌شدن دادی، یک بار از صفحه‌ی
+روشن‌شدنِ ربات‌ها بالا میاد — اگر توکن‌ها رو بعد از روشن‌شدن دادی، یک بار از صفحه‌ی
 «ربات‌ها» ری‌استارت لازم است.
 """
 
@@ -36,6 +36,11 @@ from app.core.payments import describe_provider_token, normalize_provider_token
 from app.i18n import t
 from app.screens import shipping_card
 from app.screens.common import card, run_on_ui, section_header
+import logging
+from types import SimpleNamespace
+
+logger = logging.getLogger(__name__)
+
 
 MIN_RESERVE, MAX_RESERVE = 1, 240
 
@@ -57,8 +62,14 @@ def normalize_card_number(raw: str, error_message: str = "") -> str:
     return "-".join(stripped[i : i + 4] for i in range(0, 16, 4))
 
 
-def build(page: ft.Page, lang: str, settings, save_callback, manager=None) -> ft.Control:
+def _build_part1(ctx):
+    lang = ctx.lang
+    manager = ctx.manager
+    page = ctx.page
+    save_callback = ctx.save_callback
+    settings = ctx.settings
     ui = {"card_error": "", "pay_error": "", "reserve_error": ""}
+    ctx.ui = ui
 
     # ------------------------------------------------------------ کنترل‌ها
     card_number = ft.TextField(
@@ -66,53 +77,70 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager=None) -> ft
         value=settings.card_to_card_number, prefix_icon=ft.Icons.CREDIT_CARD_ROUNDED,
         text_align=ft.TextAlign.LEFT, border_radius=10,
     )
+    ctx.card_number = card_number
     card_holder = ft.TextField(
         key="card_holder", label=t("pay.card.holder_label", lang), value=settings.card_to_card_holder_name,
         prefix_icon=ft.Icons.PERSON_OUTLINE_ROUNDED, border_radius=10,
     )
+    ctx.card_holder = card_holder
     card_error = ft.Text("", key="card_error", size=12, color=theme.DANGER, visible=False)
+    ctx.card_error = card_error
     card_manual_note = ft.Text(t("pay.card.manual_note", lang), size=12, color=theme.WARNING)
+    ctx.card_manual_note = card_manual_note
     diag_card_text = ft.Text("", key="diag_card_result", size=12, visible=False)
+    ctx.diag_card_text = diag_card_text
 
     # ---------------------------------------------------- رسیدِ کارت‌به‌کارت
     receipt_check = ft.Switch(
         key="receipt_check_enabled", label=t("pay.receipt.check", lang),
         value=bool(getattr(settings, "receipt_check_enabled", True)), active_color=theme.SUCCESS,
     )
+    ctx.receipt_check = receipt_check
     receipt_amount_check = ft.Switch(
         key="receipt_amount_check", label=t("pay.receipt.amount_check", lang),
         value=bool(getattr(settings, "receipt_amount_check", True)), active_color=theme.SUCCESS,
     )
+    ctx.receipt_amount_check = receipt_amount_check
     alert_claim = ft.Switch(
         key="alert_on_payment_claim", label=t("pay.receipt.alert", lang),
         value=bool(getattr(settings, "alert_on_payment_claim", True)), active_color=theme.SUCCESS,
     )
+    ctx.alert_claim = alert_claim
     receipt_help = ft.Text(t("pay.receipt.help", lang), size=12, color=theme.text_secondary(page))
+    ctx.receipt_help = receipt_help
     receipt_manual = ft.Text(
         t("pay.receipt.always_manual", lang), size=12.5, weight=ft.FontWeight.W_600, color=theme.ACCENT_DARK
     )
+    ctx.receipt_manual = receipt_manual
 
     # ------------------------------------------------------------------ بله‌پی
     bale_switch = ft.Switch(
         key="bale_pay_enabled", label=t("pay.bale.enable", lang), value=bool(settings.bale_pay_enabled),
         active_color=theme.SUCCESS,
     )
+    ctx.bale_switch = bale_switch
     bale_bot_token = ft.TextField(
         key="ps_bale_bot_token", label=t("pay.bale.bot_label", lang), hint_text=t("pay.bale.bot_hint", lang),
         value=settings.get_bale_pay_bot_token(), password=True, can_reveal_password=True,
         prefix_icon=ft.Icons.SMART_TOY_ROUNDED, text_align=ft.TextAlign.LEFT, border_radius=10,
     )
+    ctx.bale_bot_token = bale_bot_token
     bale_bot_help = ft.Text(t("pay.bale.bot_help", lang), size=12, color=theme.text_secondary(page))
+    ctx.bale_bot_help = bale_bot_help
     bale_provider_token = ft.TextField(
         key="bale_pay_token", label=t("pay.bale.provider_label", lang), hint_text=t("pay.bale.provider_hint", lang),
         value=settings.get_bale_pay_provider_token(), password=True, can_reveal_password=True,
         prefix_icon=ft.Icons.VPN_KEY_ROUNDED, text_align=ft.TextAlign.LEFT, border_radius=10,
     )
+    ctx.bale_provider_token = bale_provider_token
     bale_provider_help = ft.Text(t("pay.bale.provider_help", lang), size=12, color=theme.text_secondary(page))
+    ctx.bale_provider_help = bale_provider_help
     bale_token_kind = ft.Text("", key="ps_bale_token_kind", size=12, color=theme.text_secondary(page))
+    ctx.bale_token_kind = bale_token_kind
     bale_test_warning = ft.Text(
         "", key="ps_bale_test_warning", size=12.5, weight=ft.FontWeight.W_600, color=theme.DANGER, visible=False
     )
+    ctx.bale_test_warning = bale_test_warning
     link_mode = ft.SegmentedButton(
         key="ps_link_mode",
         allow_multiple_selection=False,
@@ -123,10 +151,15 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager=None) -> ft
             ft.Segment(value="deeplink", label=ft.Text(t("pay.bale.mode_deeplink", lang)), icon=ft.Icons.SMART_TOY_ROUNDED),
         ],
     )
+    ctx.link_mode = link_mode
     link_mode_help = ft.Text(t("pay.bale.mode_help", lang), size=12, color=theme.text_secondary(page))
+    ctx.link_mode_help = link_mode_help
     pay_error = ft.Text("", key="pay_error", size=12, color=theme.DANGER, visible=False)
+    ctx.pay_error = pay_error
     bale_note = ft.Text("", key="bale_note", size=12)
+    ctx.bale_note = bale_note
     diag_bale_text = ft.Text("", key="diag_bale_result", size=12, visible=False)
+    ctx.diag_bale_text = diag_bale_text
 
     # ------------------------------------------------------- رزرو و تأییدِ سفارش
     reserve = ft.TextField(
@@ -134,24 +167,30 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager=None) -> ft
         prefix_icon=ft.Icons.TIMER_OUTLINED, keyboard_type=ft.KeyboardType.NUMBER,
         text_align=ft.TextAlign.LEFT, border_radius=10,
     )
+    ctx.reserve = reserve
     reserve_error = ft.Text("", key="reserve_error", size=12, color=theme.DANGER, visible=False)
+    ctx.reserve_error = reserve_error
     auto_confirm = ft.Switch(
         key="auto_confirm_gateway_payments", label=t("pay.smart.auto_confirm", lang),
         value=bool(settings.auto_confirm_gateway_payments), active_color=theme.SUCCESS,
     )
+    ctx.auto_confirm = auto_confirm
 
     summary = ft.Text("", key="pay_summary", size=12.5, weight=ft.FontWeight.W_500)
+    ctx.summary = summary
     last_errors_text = ft.Text("", key="last_errors", size=12, color=theme.DANGER, visible=False)
+    ctx.last_errors_text = last_errors_text
 
     # ------------------------------------------------------------- وضعیت/متن‌ها
     def bale_running() -> bool:
-        """رباتِ پرداختِ بله فقط با روشن بودنِ ربات‌ها بالا می‌آید."""
+        """رباتِ پرداختِ بله فقط با روشن بودنِ ربات‌ها بالا میاد."""
         return bool(manager is not None and manager.is_running())
 
     def bale_tokens_present() -> bool:
         """هر دو اعتبارنامه (رباتِ پرداخت + کیف‌پول) — خودِ ``bale_pay_configured()`` سوییچ را
-        هم می‌سنجد، پس برای «آیا اجازه بدهم روشن شود» به آن نمی‌شود تکیه کرد."""
+        هم می‌سنجه، پس برای «آیا اجازه بدهم روشن شود» به آن نمی‌شه تکیه کرد."""
         return bool(settings.get_bale_pay_bot_token() and settings.get_bale_pay_provider_token())
+    ctx.bale_tokens_present = bale_tokens_present
 
     def refresh_texts() -> None:
         active = []
@@ -195,11 +234,38 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager=None) -> ft
             lines.append(t("pay.diag.last_error", lang, method=t("pay.method.bale", lang), error=errors[METHOD_BALE_PAY]))
         last_errors_text.value = "\n".join(lines)
         last_errors_text.visible = bool(lines)
+    ctx.refresh_texts = refresh_texts
 
     def commit() -> None:
         save_callback()
         refresh_texts()
         page.update()
+    ctx.commit = commit
+
+
+def _build_part2(ctx):
+    alert_claim = ctx.alert_claim
+    auto_confirm = ctx.auto_confirm
+    bale_bot_token = ctx.bale_bot_token
+    bale_note = ctx.bale_note
+    bale_provider_token = ctx.bale_provider_token
+    bale_switch = ctx.bale_switch
+    bale_tokens_present = ctx.bale_tokens_present
+    card_holder = ctx.card_holder
+    card_number = ctx.card_number
+    commit = ctx.commit
+    lang = ctx.lang
+    link_mode = ctx.link_mode
+    manager = ctx.manager
+    page = ctx.page
+    pay_error = ctx.pay_error
+    receipt_amount_check = ctx.receipt_amount_check
+    receipt_check = ctx.receipt_check
+    refresh_texts = ctx.refresh_texts
+    reserve = ctx.reserve
+    save_callback = ctx.save_callback
+    settings = ctx.settings
+    ui = ctx.ui
 
     # ----------------------------------------------------------- کارت‌به‌کارت
     def save_card(e=None) -> None:
@@ -311,6 +377,7 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager=None) -> ft
                 message = t("pay.restarted", lang)
                 ok = True
             except Exception as exc:  # noqa: BLE001 — خطایِ ربات نباید صفحه را بشکند
+                logger.debug("خطایِ نادیده‌گرفته‌شده در work", exc_info=True)
                 message, ok = t("pay.restart_failed", lang, reason=str(exc)), False
 
             def paint() -> None:
@@ -322,6 +389,7 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager=None) -> ft
             run_on_ui(page, paint)
 
         page.run_thread(work)
+    ctx.restart_bots = restart_bots
 
     def make_diag(method: str, out: ft.Text):
         def handler(e=None) -> None:
@@ -342,6 +410,43 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager=None) -> ft
             page.run_thread(work)
 
         return handler
+    ctx.make_diag = make_diag
+
+
+def _build_part3(ctx):
+    alert_claim = ctx.alert_claim
+    auto_confirm = ctx.auto_confirm
+    bale_bot_help = ctx.bale_bot_help
+    bale_bot_token = ctx.bale_bot_token
+    bale_note = ctx.bale_note
+    bale_provider_help = ctx.bale_provider_help
+    bale_provider_token = ctx.bale_provider_token
+    bale_switch = ctx.bale_switch
+    bale_test_warning = ctx.bale_test_warning
+    bale_token_kind = ctx.bale_token_kind
+    card_error = ctx.card_error
+    card_holder = ctx.card_holder
+    card_manual_note = ctx.card_manual_note
+    card_number = ctx.card_number
+    diag_bale_text = ctx.diag_bale_text
+    diag_card_text = ctx.diag_card_text
+    lang = ctx.lang
+    last_errors_text = ctx.last_errors_text
+    link_mode = ctx.link_mode
+    link_mode_help = ctx.link_mode_help
+    make_diag = ctx.make_diag
+    manager = ctx.manager
+    page = ctx.page
+    pay_error = ctx.pay_error
+    receipt_amount_check = ctx.receipt_amount_check
+    receipt_check = ctx.receipt_check
+    receipt_help = ctx.receipt_help
+    receipt_manual = ctx.receipt_manual
+    refresh_texts = ctx.refresh_texts
+    reserve = ctx.reserve
+    reserve_error = ctx.reserve_error
+    restart_bots = ctx.restart_bots
+    summary = ctx.summary
 
     def diag_button(key: str, method: str, out: ft.Text) -> list:
         if manager is None:
@@ -406,5 +511,13 @@ def build(page: ft.Page, lang: str, settings, save_callback, manager=None) -> ft
             ],
         ),
     )
-    # «روش‌هایِ ارسال» جدا و زیرِ همین کارت است — خالی باشد یعنی این قابلیت خاموش است.
+    ctx.payment_card = payment_card
+
+
+def build(page: ft.Page, lang: str, settings, save_callback, manager=None) -> ft.Control:
+    ctx = SimpleNamespace(lang=lang, manager=manager, page=page, save_callback=save_callback, settings=settings)
+    _build_part1(ctx)
+    _build_part2(ctx)
+    _build_part3(ctx)
+    payment_card = ctx.payment_card
     return ft.Column([payment_card, shipping_card.build(page, lang, settings, save_callback)], spacing=18)

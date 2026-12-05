@@ -349,6 +349,7 @@ class AdminPanel:
         try:
             inv = await asyncio.to_thread(self._invoices.issue, order)
         except Exception:  # noqa: BLE001
+            logger.warning("خطایِ نادیده‌گرفته‌شده در _invoice_resend", exc_info=True)
             return FlowResult(answer="صدورِ فاکتور ناموفق بود.", alert=True)
         outcome = await self._invoices.send_customer(inv.id, force=True)
         if outcome == "sent":

@@ -11,6 +11,8 @@ segno>=1.6.0
 # pytest عمداً زیرِ ۹ قفل شده: مجموعه‌ی ۱۹۰۲ تستی با pytest ۸.۴ راستی‌آزمایی شده و در CI نسخه‌ی تازه
 # (۹.x) اجرای کامل را قطع/می‌شکنه. ارتقا = کارِ آگاهانه: عوض‌کردنِ این عدد و اجرایِ کاملِ تست‌ها.
 pytest>=8.4,<9.0
+# F1 (۱.۲.۳): فقط گزارشِ پوشش در CI؛ بدونِ آستانه‌یِ اجباری
+pytest-cov>=5.0
 # فقط برای تست‌های آیکن (scripts/make_icons.py)؛ خودِ برنامه به Pillow نیاز نداره
 Pillow>=10.0.0
 
@@ -20,3 +22,7 @@ fpdf2>=2.8.5
 uharfbuzz>=0.40.0
 fontTools>=4.53.0
 pypdf>=4.0.0
+# فقط برای تست‌های ۱٫۲٫۳: قالب‌هایِ issue و CITATION.cff را parse می‌کند (tests/test_repo_metadata.py)
+PyYAML>=6.0
+# فقط برایِ طرحِ جایگزینِ «ک» در scripts/make_icons.py --alternatives (tests/test_icons.py)
+fonttools>=4.40

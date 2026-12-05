@@ -1,0 +1,101 @@
+name: Security checks
+
+# جدا از ci.yml: اگر آسیب‌پذیریِ یک وابستگی پیدا شود، این workflow قرمز می‌شود ولی Release را نمی‌بندد
+# (scripts/release.ps1 فقط ci.yml را نگاه می‌کند). هفته‌ای یک بار هم خودکار اجرا می‌شود چون آسیب‌پذیری‌ها بعد از
+# انتشارِ بسته کشف می‌شوند. هنوز روی GitHub اجرا نشده (NOT RUN)؛ اولین اجرا را از تبِ Actions با Run workflow بزن.
+#
+# شکننده نباشد (۱.۲.۳، A6):
+# - pip-audit روی فایلِ freeze‌شده (نسخه‌هایِ واقعیِ نصب‌شده) با --no-deps اجرا می‌شود؛ requirements.txt گزینه‌یِ
+#   --extra-index-url و --prefer-binary دارد و سنجیدنِ مستقیمِ آن ممکن است حل نشود.
+# - pip-audit و gitleaks با continue-on-error اجرا می‌شوند و نتیجه در خلاصه‌یِ اجرا ($GITHUB_STEP_SUMMARY) می‌آید،
+#   پس یک آسیب‌پذیریِ تازه یا یک خطایِ شبکه کلِ workflow را بی‌دلیل قرمز نمی‌کند.
+# - gitleaks بدونِ action نصب می‌شود (gitleaks-action برایِ حسابِ سازمانی لایسنس می‌خواهد؛ باینری نمی‌خواهد).
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  pip-audit:
+    name: Dependency audit (pip-audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install the app requirements and freeze them
+        run: |
+          python -m pip install --quiet --upgrade pip
+          python -m pip install --quiet -r requirements.txt
+          python -m pip freeze --exclude-editable > frozen.txt
+          wc -l frozen.txt
+      - name: Audit the frozen versions
+        continue-on-error: true
+        run: |
+          python -m pip install --quiet pip-audit
+          set +e
+          python -m pip_audit -r frozen.txt --no-deps --disable-pip --desc on 2>&1 | tee audit.txt
+          code=${PIPESTATUS[0]}
+          {
+            echo "## pip-audit"
+            echo
+            echo '```'
+            tail -n 60 audit.txt
+            echo '```'
+            echo
+            echo "Exit code: $code (0 means no known vulnerabilities in the frozen versions)"
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $code
+
+  secrets:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Install the gitleaks binary
+        run: |
+          curl -sSfL -o gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.18.4/gitleaks_8.18.4_linux_x64.tar.gz
+          tar -xzf gitleaks.tar.gz gitleaks
+          ./gitleaks version
+      - name: Scan history for tokens and keys
+        continue-on-error: true
+        run: |
+          set +e
+          ./gitleaks detect --source . --redact --no-banner --exit-code 1 2>&1 | tee gitleaks.txt
+          code=${PIPESTATUS[0]}
+          {
+            echo "## gitleaks"
+            echo
+            echo '```'
+            tail -n 40 gitleaks.txt
+            echo '```'
+            echo
+            echo "Exit code: $code (0 means no leaks found in the history)"
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $code
+
+  sbom:
+    name: SBOM (CycloneDX)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Build the software bill of materials
+        run: |
+          python -m pip install --quiet cyclonedx-bom
+          cyclonedx-py requirements requirements.txt --outfile sbom.cdx.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sbom-cyclonedx
+          path: sbom.cdx.json

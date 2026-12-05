@@ -2,7 +2,7 @@
 
 مالک همان حسابی است که با کدِ «تنظیماتِ ربات» ثبت شده و اینجا فقط نمایش داده می‌شه. هر مدیر از داخلِ تلگرام با ``/admin`` به
 پنلِ دکمه‌ایِ مخصوصِ نقشش می‌رسه؛ همه‌ی کنترل‌های دسترسی سمتِ سرورِ ربات انجام می‌شه (``app/core/admin_panel.py``).
-مدیر را می‌توان روی هر دو پیام‌رسان اضافه کرد (تلگرام یا بله): همان شناسه‌ی عددی، همان دعوتِ یک‌بارمصرف،و `/admin` روی همان پیام‌رسان پنلِ دکمه‌ایِ مخصوصِ نقشش را می‌دهد.
+مدیر رو می‌توان روی هر دو پیام‌رسان اضافه کرد (تلگرام یا بله): همان شناسه‌ی عددی، همان دعوتِ یک‌بارمصرف،و `/admin` روی همان پیام‌رسان پنلِ دکمه‌ایِ مخصوصِ نقشش رو می‌ده.
 """
 
 from __future__ import annotations
@@ -17,6 +17,10 @@ from app.core import qr
 from app.i18n import STRINGS, t
 from app.screens import common
 from app.screens.common import card, page_header, screen_frame
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 PLATFORMS = ("telegram", "bale")  # هر دو پیام‌رسانِ گفتگو; کلیدِ جدولِ مدیران (پلتفرم، شناسه) است
 _LEGACY_LABELS = {"telegram": "chats.platform.telegram", "bale": "chats.platform.bale"}  # برچسبِ داده‌هایِ قدیمی
@@ -42,7 +46,7 @@ def build(page: ft.Page, lang: str, manager, state) -> ft.Control:
         try:
             page.update()
         except Exception:  # noqa: BLE001
-            pass
+            logger.debug("خطایِ نادیده‌گرفته‌شده در refresh", exc_info=True)
 
     def say(message: str, ok: bool = True) -> None:
         ui["notice"], ui["ok"] = message, ok
@@ -67,6 +71,7 @@ def build(page: ft.Page, lang: str, manager, state) -> ft.Control:
             status = manager.get_status().platforms.get(platform)
             return (status.username or "") if status is not None else ""
         except Exception:  # noqa: BLE001
+            logger.debug("خطایِ نادیده‌گرفته‌شده در bot_username", exc_info=True)
             return ""
 
     def on_invite(_e=None) -> None:

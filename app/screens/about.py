@@ -1,6 +1,6 @@
 """صفحه‌ی «درباره» (N15 + N14a): نسخه و بررسیِ به‌روزرسانی، سازنده، گزارشِ مشکل و فرمِ کوچکِ حمایتِ اختیاری.
 
-فرمِ حمایت فقط همین‌جاست (نه در رباتِ مشتری): مبلغِ «تومان» و پیام را کاربر خودش تایپ می‌کنه (بدونِ مبلغ/پیامِ آماده)،
+فرمِ حمایت فقط همین‌جاست (نه در رباتِ مشتری): مبلغِ «تومان» و پیام رو کاربر خودش تایپ می‌کنه (بدونِ مبلغ/پیامِ آماده)،
 لینکِ وب‌اینتنتِ دارمت ساخته و در مرورگر باز می‌شه؛ برنامه هیچ داده‌ای نمی‌فرسته و به هیچ سرویس بیرونی وصل نمی‌شه.
 """
 
@@ -14,12 +14,20 @@ from app.i18n import t
 from app.screens import common
 from app.core import update_selfcheck
 from app.version import RELEASE_NOTE_EN, RELEASE_NOTE_FA, __version__
+from types import SimpleNamespace
 
 
-def build(page: ft.Page, lang: str, state, save, checker=None, version: str = __version__, can_install=None, on_install=None, support_first: bool = False) -> ft.Control:
-    """``support_first``: وقتی از راهِ آیتمِ «حمایت از سازنده» در منو می‌آید، همان کارت اول
-    نمایش داده می‌شه (نه اینکه کاربر باید پایینِ صفحه‌ی «درباره» را بگردَد)."""
+def _build_part1(ctx):
+    can_install = ctx.can_install
+    checker = ctx.checker
+    lang = ctx.lang
+    on_install = ctx.on_install
+    page = ctx.page
+    save = ctx.save
+    state = ctx.state
+    version = ctx.version
     secondary = theme.text_secondary(page)
+    ctx.secondary = secondary
 
     # ------------------------------------------------------------ نسخه و به‌روزرسانی ----
     check_result = ft.Text("", key="about_check_result", size=12.5, color=secondary, visible=False)
@@ -113,6 +121,7 @@ def build(page: ft.Page, lang: str, state, save, checker=None, version: str = __
             ],
         ),
     )
+    ctx.version_card = version_card
 
     # ------------------------------------------------- خودآزمونِ آپدیت: قبل/بعد (۱٫۲٫۰) ----
     def data_check_card() -> ft.Control:
@@ -134,16 +143,33 @@ def build(page: ft.Page, lang: str, state, save, checker=None, version: str = __
             lines.append(ft.Text(t("selfcheck.all_ok" if cmp["all_ok"] else "selfcheck.some_bad", lang), key="selfcheck_verdict", size=12.5,
                                  weight=ft.FontWeight.W_600, color=theme.SUCCESS if cmp["all_ok"] else theme.WARNING))
         return common.card(page, ft.Column(spacing=6, controls=[common.section_header(ft.Icons.FACT_CHECK_ROUNDED, t("selfcheck.title", lang)), *lines]))
+    ctx.data_check_card = data_check_card
 
     # ------------------------------------------------------------------- سازنده ----
     copied = ft.Text(t("about.email_copied", lang), key="about_email_copied", size=12, color=theme.SUCCESS, visible=False)
+    ctx.copied = copied
 
     def on_copy_email(e=None) -> None:
         if common.copy_text(page, branding.CONTACT_EMAIL):
             copied.visible = True
             page.update()
+    ctx.on_copy_email = on_copy_email
 
     creator_name = branding.CREATOR_NAME_EN if lang == "en" else branding.CREATOR_NAME_FA
+    ctx.creator_name = creator_name
+
+
+def _build_part2(ctx):
+    copied = ctx.copied
+    creator_name = ctx.creator_name
+    data_check_card = ctx.data_check_card
+    lang = ctx.lang
+    on_copy_email = ctx.on_copy_email
+    page = ctx.page
+    secondary = ctx.secondary
+    support_first = ctx.support_first
+    version = ctx.version
+    version_card = ctx.version_card
     creator_card = common.card(
         page,
         ft.Column(
@@ -158,6 +184,8 @@ def build(page: ft.Page, lang: str, state, save, checker=None, version: str = __
                         common.secondary(t("about.github", lang), key="about_github", icon=ft.Icons.CODE_ROUNDED, size="sm", on_click=lambda e: common.open_url(page, branding.GITHUB_PROFILE)),
                         common.secondary(t("about.instagram", lang), key="about_instagram", icon=ft.Icons.OPEN_IN_NEW_ROUNDED, size="sm", on_click=lambda e: common.open_url(page, branding.INSTAGRAM)),
                         common.secondary(t("about.email_copy", lang), key="about_email_copy", icon=ft.Icons.CONTENT_COPY_ROUNDED, size="sm", on_click=on_copy_email),
+                        common.secondary(t("about.notices", lang), key="about_notices", icon=ft.Icons.GAVEL_ROUNDED, size="sm",
+                                         on_click=lambda e: common.open_url(page, branding.third_party_notices_url())),
                         common.secondary(t("about.report", lang), key="about_report", icon=ft.Icons.BUG_REPORT_OUTLINED, size="sm",
                                          on_click=lambda e: common.open_url(page, about_info.issue_url(version))),
                     ],
@@ -229,6 +257,16 @@ def build(page: ft.Page, lang: str, state, save, checker=None, version: str = __
 
     # کارتِ حمایت فقط در صفحه‌ی «پشتیبانی/حمایت» است؛ «درباره» باید درباره‌ی خودِ برنامه باشد.
     cards = [support_tile, version_card, creator_card] if support_first else [version_card, data_check_card(), creator_card]
+    ctx.cards = cards
+
+
+def build(page: ft.Page, lang: str, state, save, checker=None, version: str = __version__, can_install=None, on_install=None, support_first: bool = False) -> ft.Control:
+    """``support_first``: وقتی از راهِ آیتمِ «حمایت از سازنده» در منو میاد، همان کارت اول
+    نمایش داده می‌شه (نه اینکه کاربر باید پایینِ صفحه‌ی «درباره» رو بگردَد)."""
+    ctx = SimpleNamespace(can_install=can_install, checker=checker, lang=lang, on_install=on_install, page=page, save=save, state=state, support_first=support_first, version=version)
+    _build_part1(ctx)
+    _build_part2(ctx)
+    cards = ctx.cards
     return common.screen_frame(
         page,
         common.page_header(page, ft.Icons.FAVORITE_ROUNDED if support_first else ft.Icons.INFO_OUTLINE_ROUNDED,

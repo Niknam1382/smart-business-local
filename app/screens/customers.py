@@ -22,6 +22,11 @@ from app.i18n import STRINGS, t
 from app.screens import common
 from app.screens.common import card, page_header, screen_frame
 from app.screens.common import fit_width
+import logging
+from types import SimpleNamespace
+
+logger = logging.getLogger(__name__)
+
 
 MAX_ROWS = 200
 _ORDER_ROWS = 5
@@ -36,7 +41,7 @@ _X = {"xlsx": ("خروجِ اکسل", "Excel export"), "pdf": ("خروجِ PDF",
 _S = {
     "limit": ("سقفِ پاسخِ AI در روز", "Daily AI answer limit"),
     "limit.hint": ("خالی = سراسری · ۰ = بدونِ AI", "Empty = global cap · 0 = no AI"),
-    "limit.bad": ("سقف باید عددی بین ۰ تا ۱۰۰۰ باشد (یا خالی).", "The limit must be a number between 0 and 1000 (or empty)."),
+    "limit.bad": ("سقف باید عددی بین ۰ تا ۱۰۰۰ باشه (یا خالی).", "The limit must be a number between 0 and 1000 (or empty)."),
 }
 
 
@@ -63,21 +68,31 @@ def _platform_label(platform: str, lang: str) -> str:
     return t(key, lang) if key in STRINGS else platform
 
 
-def build(page: ft.Page, lang: str, manager, order_store=None, export_dir: Optional[Callable[[], Path]] = None) -> ft.Control:
+def _build_part1(ctx):
+    export_dir = ctx.export_dir
+    lang = ctx.lang
+    manager = ctx.manager
+    page = ctx.page
     store = manager.customers
+    ctx.store = store
     secondary = theme.text_secondary(page)
+    ctx.secondary = secondary
     ui = {"search": "", "filter": crm.FILTER_ALL, "sort": crm.SORT_LAST_SEEN, "selected": None, "armed": False, "notice": "", "ok": True, "export_dir": ""}
+    ctx.ui = ui
     body = ft.Column(spacing=theme.SPACE_MD)
+    ctx.body = body
 
     def refresh() -> None:
-        body.controls = detail_view() if ui["selected"] else list_view()
+        body.controls = ctx.detail_view() if ui["selected"] else list_view()
         try:
             page.update()
         except Exception:  # noqa: BLE001
-            pass
+            logger.debug("خطایِ نادیده‌گرفته‌شده در refresh", exc_info=True)
+    ctx.refresh = refresh
 
     def say(message: str, ok: bool = True) -> None:
         ui["notice"], ui["ok"] = message, ok
+    ctx.say = say
 
     def notice_line() -> list:
         if not ui["notice"]:
@@ -86,6 +101,7 @@ def build(page: ft.Page, lang: str, manager, order_store=None, export_dir: Optio
         if ui["export_dir"]:
             controls.append(ft.TextButton(key="customers_open_folder", content=t("customers.open_folder", lang), icon=ft.Icons.FOLDER_OPEN_ROUNDED, on_click=lambda e: common.open_folder(ui["export_dir"])))
         return [ft.Column(spacing=2, controls=controls)]
+    ctx.notice_line = notice_line
 
     # ------------------------------------------------------------------ فهرست ----
 
@@ -121,7 +137,7 @@ def build(page: ft.Page, lang: str, manager, order_store=None, export_dir: Optio
 
     def on_report(fmt: str, _e=None) -> None:
         """گزارشِ حرفه‌ایِ اکسل/PDF از **همان** فهرستِ فیلترشده — فایل در ``<داده>/reports`` ساخته
-        می‌شود و پوشه‌اش باز می‌شود (دقیقاً همان تجربه‌ی PDFِ فاکتور)."""
+        می‌شه و پوشه‌اش باز می‌شه (دقیقاً همان تجربه‌ی PDFِ فاکتور)."""
 
         def work() -> None:
             try:
@@ -202,6 +218,7 @@ def build(page: ft.Page, lang: str, manager, order_store=None, export_dir: Optio
             if len(rows) > MAX_ROWS:
                 controls.append(ft.Text(t("customers.truncated", lang, n=MAX_ROWS), key="customers_truncated", size=12, color=secondary))
         return controls
+    ctx.list_view = list_view
 
     # ------------------------------------------------------------------ جزئیات ----
 
@@ -212,12 +229,39 @@ def build(page: ft.Page, lang: str, manager, order_store=None, export_dir: Optio
     def close_detail(_e=None) -> None:
         ui.update(selected=None, armed=False, notice="", export_dir="")
         refresh()
+    ctx.close_detail = close_detail
+
+
+def _build_part2(ctx):
+    lang = ctx.lang
+    secondary = ctx.secondary
+    store = ctx.store
+    ui = ctx.ui
 
     def current() -> Optional[crm.Customer]:
         return store.get(*ui["selected"]) if ui["selected"] else None
+    ctx.current = current
 
     def fact(label_key: str, value: str, key: str = "") -> ft.Control:
         return ft.Row(spacing=8, controls=[ft.Text(t(label_key, lang) + ":", size=12.5, color=secondary), ft.Text(value, size=13, selectable=True, key=key or None)])
+    ctx.fact = fact
+
+
+def _build_part3(ctx):
+    close_detail = ctx.close_detail
+    current = ctx.current
+    fact = ctx.fact
+    lang = ctx.lang
+    list_view = ctx.list_view
+    manager = ctx.manager
+    notice_line = ctx.notice_line
+    order_store = ctx.order_store
+    page = ctx.page
+    refresh = ctx.refresh
+    say = ctx.say
+    secondary = ctx.secondary
+    store = ctx.store
+    ui = ctx.ui
 
     def detail_view() -> list:
         c = current()
@@ -359,8 +403,23 @@ def build(page: ft.Page, lang: str, manager, order_store=None, export_dir: Optio
             card(page, ft.Column(spacing=6, controls=chat_controls)),
             ft.TextButton(key="customer_delete", content=t("customers.delete_confirm" if ui["armed"] else "customers.delete", lang), icon=ft.Icons.DELETE_OUTLINE_ROUNDED, on_click=on_delete),
         ]
+    ctx.detail_view = detail_view
+
+
+def _build_part4(ctx):
+    body = ctx.body
+    list_view = ctx.list_view
 
     body.controls = list_view()
+
+
+def build(page: ft.Page, lang: str, manager, order_store=None, export_dir: Optional[Callable[[], Path]] = None) -> ft.Control:
+    ctx = SimpleNamespace(export_dir=export_dir, lang=lang, manager=manager, order_store=order_store, page=page)
+    _build_part1(ctx)
+    _build_part2(ctx)
+    _build_part3(ctx)
+    _build_part4(ctx)
+    body = ctx.body
     return screen_frame(page, page_header(page, ft.Icons.PEOPLE_ROUNDED, t("customers.title", lang), t("customers.subtitle", lang)), [body])
 
 

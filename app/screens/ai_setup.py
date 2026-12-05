@@ -3,10 +3,10 @@
 بدونِ API: کارتِ سخت‌افزار، فهرستِ مدل‌ها با پیشنهادِ بر پایه‌ی رم/دیسک،
 دانلودِ تک‌کلیکی با پیشرفت/توقف/ادامه/حذف/راستی‌آزمایی، واردکردنِ فایلِ GGUFِ
 آماده، بخشِ «پیشرفته» (پوشهٔ مدل، توکنِ زمینه، ترد، لایه‌ی GPU، کلیدِ خاموشی،
-سقف‌هایِ روزانه) و دکمه‌ی «آزمایشِ مدل» که صادقانه نتیجه را می‌گوید.
+سقف‌هایِ روزانه) و دکمه‌ی «آزمایشِ مدل» که صادقانه نتیجه رو می‌گه.
 
 کارت‌ها و مدیریتِ دانلود از `ai_select.ModelHub` می‌آیند (همان اجزای آنبوردینگ)؛
-این فایل فقط پوسته + بخشِ پیشرفته + آزمایش را اضافه می‌کند. هیچ کاری (دانلود،
+این فایل فقط پوسته + بخشِ پیشرفته + آزمایش رو اضافه می‌کنه. هیچ کاری (دانلود،
 راستی‌آزمایی، آزمایشِ مدل) روی تردِ UI اجرا نمی‌شه؛ پیشرفت با `common.start_ticker`
 polled می‌شه.
 """
@@ -20,25 +20,28 @@ from pathlib import Path
 import flet as ft
 
 from app import theme
-from app.core import ai_engine, downloader, hardware, model_catalog, model_mover
+from app.core import ai_engine, downloader, hardware, model_catalog, model_diagnose, model_mover
 from app.i18n import t
 from app.screens import ai_select, common, gpu_card
 
 logger = logging.getLogger(__name__)
 
 
-def build(page: ft.Page, lang: str, settings, save_callback) -> ft.Control:
+def build(page: ft.Page, lang: str, settings, save_callback, manager=None) -> ft.Control:
     hub = ai_select.ModelHub(page, lang, settings, save_callback)
     hw = hub.hw()
     hw_card = ai_select.build_hardware_card(page, lang, hw, free_gb=hub.path_free_gb())
     gpu_section = gpu_card.build(page, lang, settings, save_callback)  # «شتابِ گرافیکی» همان ابتدایِ صفحه (۱٫۲٫۱)
     advanced = _AdvancedSection(page, lang, settings, save_callback, hub)
-    test_card = _build_test_section(page, lang, settings)
+    test_card = _build_test_section(page, lang, settings, manager)
 
+    sections = [hw_card, gpu_section, hub.control, test_card, advanced.control]
+    if model_diagnose.is_tiny(settings):  # مدلِ زیرِ ۱ میلیارد: صادقانه «فقط آزمایشی» (۱٫۲٫۳)
+        sections.insert(3, common.info_banner(t("ai_setup.tiny_note", lang), "warning", key="ai_tiny_banner"))
     root = common.screen_frame(
         page,
         common.page_header(page, ft.Icons.SMART_TOY_ROUNDED, t("ai_setup.title", lang), t("ai_setup.subtitle", lang)),
-        [hw_card, gpu_section, hub.control, test_card, advanced.control],
+        sections,
         key="ai_setup_frame",
     )
     hub.control.data = {"tick": hub.tick, "hub": hub}
@@ -49,47 +52,97 @@ def build(page: ft.Page, lang: str, settings, save_callback) -> ft.Control:
 # ============================== آزمایشِ مدل ==============================
 
 
-def _build_test_section(page: ft.Page, lang: str, settings) -> ft.Control:
-    """دکمه‌ی «آزمایشِ مدل»: یک پرسشِ ثابتِ فارسی روی مدلِ فعلی — نتیجه یا خطا را همان‌جا چاپ می‌کند."""
+def _build_test_section(page: ft.Page, lang: str, settings, manager=None) -> ft.Control:
+    """دکمه‌ی «بررسیِ مدل»: پنج مرحله رو یکی‌یکی می‌سنجه و هر مرحله رو به فارسیِ ساده می‌گه (۱٫۲٫۳)."""
     result = ft.Text("", key="ai_test_result", size=12.5, selectable=True)
+    log_line = ft.Text("", key="ai_diag_log", size=11.5, color=theme.text_secondary(page), visible=False, selectable=True)
     spinner = ft.ProgressRing(width=18, height=18, visible=False)
     spinner.key = "ai_test_spinner"
+    state = {"folder": None}
+    ask_text = ft.Text(t("ai_setup.test.stop_ask", lang), key="ai_diag_stop_text", size=12.5)
+    ask_row = ft.Column(key="ai_diag_stop_confirm", visible=False, spacing=8, controls=[ask_text])
 
     def handle(_e=None) -> None:
+        """اگر ربات روشن است (یک نسخه از مدل در رم است)، اول می‌پرسد خاموش شود؛ وگرنه مستقیم بررسی می‌کنه."""
+        if manager is not None and manager.is_running():
+            ask_row.visible = True
+            test_btn.disabled = True
+            page.update()
+            return
+        start(False)
+
+    def decline(_e=None) -> None:
+        ask_row.visible = False
+        test_btn.disabled = False
+        page.update()
+
+    def accept(_e=None) -> None:
+        ask_row.visible = False
+        start(True)
+
+    def start(stop_bot: bool) -> None:
         result.value = t("ai_setup.test.running", lang)
         result.color = theme.text_secondary(page)
+        log_line.visible = False
+        open_btn.visible = False
         spinner.visible = True
+        test_btn.disabled = True
         page.update()
 
         def worker() -> None:
-            engine = None
-            try:
-                engine = ai_engine.build_engine_from_settings(settings)
-                ok, text = engine.self_test()
-            except ai_engine.AiEngineError as exc:
-                ok, text = False, t("ai_setup.test.error_prefix", lang) + str(exc)
-            except Exception as exc:  # noqa: BLE001 — هیچ crashِ داخلِ llama نباید صفحه را ببندد
-                ok, text = False, t("ai_setup.test.error_prefix", lang) + type(exc).__name__
-            if not ok and not text.startswith(t("ai_setup.test.error_prefix", lang)):
-                text = t("ai_setup.test.error_prefix", lang) + text
-            try:
-                if engine is not None:
-                    engine.unload()
-            except Exception:  # noqa: BLE001
-                pass
+            note = ""
+            stopped = False
+            if stop_bot and manager is not None:
+                try:
+                    stopped = bool(manager.stop(timeout=10)) or not manager.is_running()
+                except Exception:  # noqa: BLE001
+                    logger.warning("خاموش‌کردنِ موقتِ ربات برایِ «بررسیِ مدل» نشد", exc_info=True)
+                    stopped = False
+            if stop_bot and not stopped:
+                text, ok, log_path = t("ai_setup.test.stop_failed", lang), False, None
+            else:
+                try:
+                    report = model_diagnose.run(settings)
+                    text, ok, log_path = report.text(), report.ok, report.log_path
+                except Exception:  # noqa: BLE001 — خودِ بررسی هرگز صفحه را نمی‌بندد
+                    logger.warning("بررسیِ مدل با خطا تمام شد", exc_info=True)
+                    text, ok, log_path = t("ai_setup.test.crashed", lang), False, None
+                if stop_bot:  # ربات را همان‌طور که بود برمی‌گردانیم
+                    try:
+                        manager.start()
+                        note = t("ai_setup.test.restarted", lang)
+                    except Exception:  # noqa: BLE001
+                        logger.warning("روشن‌کردنِ دوباره‌یِ ربات بعد از «بررسیِ مدل» نشد", exc_info=True)
+                        note = t("ai_setup.test.restart_failed", lang)
+            if note:
+                text = f"{text}\n\n{note}"
 
             def paint() -> None:  # نقاشی فقط روی حلقه‌ی رابط (۱٫۲٫۱)
                 spinner.visible = False
+                test_btn.disabled = False
                 result.value = text
                 result.color = theme.SUCCESS if ok else theme.DANGER
+                if log_path is not None:
+                    state["folder"] = Path(log_path).parent
+                    log_line.value = t("ai_setup.test.log_hint", lang, path=str(log_path))
+                    log_line.visible = open_btn.visible = True
                 page.update()
 
             common.run_on_ui(page, paint)
 
         page.run_thread(worker)
 
+    def open_folder(_e=None) -> None:
+        if state["folder"] is not None:
+            common.open_folder(state["folder"])
+
     test_btn = common.primary_button(t("ai_setup.test.btn", lang), handle, icon=ft.Icons.SCIENCE_ROUNDED)
     test_btn.key = "ai_test_btn"
+    stop_yes = common.primary_button(t("ai_setup.test.stop_yes", lang), accept, icon=ft.Icons.POWER_SETTINGS_NEW_ROUNDED)
+    stop_yes.key = "ai_diag_stop_yes"
+    stop_no = ft.TextButton(key="ai_diag_stop_no", content=t("ai_setup.test.stop_no", lang), on_click=decline)
+    ask_row.controls.append(ft.Row(spacing=10, wrap=True, controls=[stop_yes, stop_no]))
+    open_btn = ft.TextButton(key="ai_diag_open", content=t("ai_setup.test.open_log", lang), icon=ft.Icons.FOLDER_OPEN_ROUNDED, on_click=open_folder, visible=False)
 
     return common.card(
         page,
@@ -98,7 +151,10 @@ def _build_test_section(page: ft.Page, lang: str, settings) -> ft.Control:
             controls=[
                 common.section_header(ft.Icons.BOLT_ROUNDED, t("ai_setup.test.title", lang)),
                 ft.Text(t("ai_setup.test.desc", lang), size=12, color=theme.text_secondary(page)),
-                ft.Row(spacing=10, wrap=True, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[test_btn, spinner, result]),
+                ft.Row(spacing=10, wrap=True, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[test_btn, spinner]),
+                ask_row,
+                result,
+                ft.Row(spacing=8, wrap=True, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[log_line, open_btn]),
             ],
         ),
         padding=16,
@@ -212,7 +268,7 @@ class _AdvancedSection:
         hw = self.hub.hw()
         entry = model_catalog.get_entry(self.settings.model_id or "")
         if entry is None:
-            entry = model_catalog.recommend(hw, path_free_gb=self.hub.path_free_gb())
+            entry = model_catalog.recommend(hw, path_free_gb=self.hub.path_free_gb(), for_sale=self.hub.for_sale)
         auto_ctx = model_catalog.auto_context_tokens(hw, entry) if entry else 4096
         auto_threads = model_catalog.auto_threads(hw)
 
@@ -275,7 +331,7 @@ class _AdvancedSection:
                 show(dialog)
                 return
             except Exception:  # noqa: BLE001
-                pass
+                logger.debug("خطایِ نادیده‌گرفته‌شده در _open_dialog", exc_info=True)
         overlay = getattr(self.page, "overlay", None)
         if isinstance(overlay, list):
             overlay.append(dialog)
@@ -288,7 +344,7 @@ class _AdvancedSection:
                 pop()
                 return
             except Exception:  # noqa: BLE001
-                pass
+                logger.debug("خطایِ نادیده‌گرفته‌شده در _close_dialog", exc_info=True)
         dialog.open = False
         self.page.update()
 

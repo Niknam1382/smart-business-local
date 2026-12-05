@@ -29,6 +29,10 @@ import time
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Callable, Optional
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 PLAN_VERSION = 1
 KIND_WINDOWS_SETUP = "windows_setup"
@@ -387,6 +391,7 @@ def apply_plan(plan: dict, *, is_alive: Callable[[int], bool] = pid_alive, spawn
             spawn([current_exe], cwd=current_exe.parent)
             log("نسخه‌ی قبلی دوباره باز شد")
         except Exception as exc:  # noqa: BLE001
+            logger.warning("خطایِ نادیده‌گرفته‌شده در reopen_old", exc_info=True)
             log(f"بازکردنِ نسخه‌ی قبلی ناموفق بود: {exc}")
 
     log(f"شروع: {kind} {base['from']} → {base['to']}")
@@ -407,6 +412,7 @@ def apply_plan(plan: dict, *, is_alive: Callable[[int], bool] = pid_alive, spawn
         try:
             proc = spawn(argv, cwd=setup.parent)
         except Exception as exc:  # noqa: BLE001
+            logger.warning("خطایِ نادیده‌گرفته‌شده در apply_plan", exc_info=True)
             log(f"اجرای نصب‌کننده ناموفق بود: {exc}")
             record(STATUS_FAILED, "setup_spawn")
             reopen_old()
@@ -421,6 +427,7 @@ def apply_plan(plan: dict, *, is_alive: Callable[[int], bool] = pid_alive, spawn
         try:
             spawn([current_exe], cwd=current_exe.parent)
         except Exception as exc:  # noqa: BLE001
+            logger.warning("خطایِ نادیده‌گرفته‌شده در apply_plan", exc_info=True)
             log(f"بازکردنِ نسخه‌ی نصب‌شده ناموفق بود: {exc}")
             return finish(STATUS_OK, "installed_but_not_reopened")
         return finish(STATUS_OK)
@@ -440,6 +447,7 @@ def apply_plan(plan: dict, *, is_alive: Callable[[int], bool] = pid_alive, spawn
         proc = spawn([relaunch], cwd=relaunch.parent)
         healthy = health_check(proc, seconds=health, clock=clock, sleep=sleep)
     except Exception as exc:  # noqa: BLE001
+        logger.warning("خطایِ نادیده‌گرفته‌شده در apply_plan", exc_info=True)
         log(f"بازکردنِ نسخه‌ی تازه ناموفق بود: {exc}")
         healthy = False
     if healthy:
@@ -473,6 +481,7 @@ def main(plan_path: str, **hooks) -> int:
     try:
         status = apply_plan(plan, log=log, **hooks)
     except Exception as exc:  # noqa: BLE001 — helper هرگز بی‌صدا نمی‌ترکد
+        logger.warning("خطایِ نادیده‌گرفته‌شده در main", exc_info=True)
         log(f"خطای پیش‌بینی‌نشده: {exc!r}")
         return 1
     return 0 if status == STATUS_OK else 1

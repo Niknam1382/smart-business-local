@@ -154,8 +154,9 @@ def test_cancel_is_passed_down_and_reported_as_cancelled():
     page, _s, pack, card, _saves = rig(result=gpu_pack.InstallResult(ok=False, state=gpu_pack.STATE_PARTIAL, cancelled=True))
     fire(find(card, "gpu_install"), "on_click")
     assert "لغو شد" in note_of(page, card)
-    fire(find(card, "gpu_cancel"), "on_click")  # لغوِ دستی قبل از شروعِ دوباره، بی‌خطا
-    assert "در حالِ دانلود" in note_of(page, card)
+    fire(find(card, "gpu_cancel"), "on_click")  # لغوِ بی‌موقع (کاری در جریان نیست): بی‌اثر و بی‌خطا
+    assert "لغو شد" in note_of(page, card)
+    assert find(card, "gpu_cancel").visible is False
 
 
 def test_a_second_click_while_a_download_is_running_is_ignored():
@@ -218,3 +219,30 @@ def test_gpu_pack_pinned_sizes_are_the_measured_ones():
 
 if __name__ == "__main__":  # pragma: no cover
     raise SystemExit(pytest.main([__file__, "-q"]))
+
+
+def test_cancel_click_during_download_shows_cancelling_at_once_and_locks_buttons():
+    """۱٫۲٫۳: با زدنِ «لغو» فوراً «در حالِ لغو…» دیده شود و دکمه‌ها تا پایانِ واقعی قفل بمانند."""
+    seen = {}
+
+    class Pack(FakePack):
+        def install(self, settings=None, cuda="", progress_cb=None, cancel_cb=None, hw=None, verify=True):
+            fire(find(card_box["card"], "gpu_cancel"), "on_click")
+            seen["note"] = note_of(page_box["page"], card_box["card"])
+            seen["cancel_disabled"] = find(card_box["card"], "gpu_cancel").disabled
+            seen["install_disabled"] = find(card_box["card"], "gpu_install").disabled
+            seen["flag"] = cancel_cb()
+            return gpu_pack.InstallResult(ok=False, state=gpu_pack.STATE_PARTIAL, cancelled=True)
+
+    page_box, card_box = {}, {}
+    page = FakePage()
+    page_box["page"] = page
+    settings = AppSettings()
+    pack = Pack(st=status(), result=None)
+    card_box["card"] = gpu_card.build(page, "fa", settings, lambda: None, pack=pack)
+    fire(find(card_box["card"], "gpu_install"), "on_click")
+    assert "در حالِ لغو" in seen["note"]
+    assert seen["cancel_disabled"] is True and seen["install_disabled"] is True and seen["flag"] is True
+    final = note_of(page, card_box["card"])
+    assert "لغو شد" in final and "بعداً" in final
+    assert find(card_box["card"], "gpu_install").disabled is False

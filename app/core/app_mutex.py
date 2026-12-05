@@ -8,6 +8,10 @@
 from __future__ import annotations
 
 import sys
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 MUTEX_NAME = "SmartBusinessLocalAppMutex"
 
@@ -25,4 +29,5 @@ def acquire() -> bool:
         _handle = ctypes.windll.kernel32.CreateMutexW(None, False, MUTEX_NAME)
         return bool(_handle)
     except Exception:  # noqa: BLE001 — نشانه‌ی نصب‌کننده نباید برنامه را بشکند
+        logger.warning("خطایِ نادیده‌گرفته‌شده در acquire", exc_info=True)
         return False

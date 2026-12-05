@@ -21,6 +21,11 @@ from app.screens import (bot_profile_card, common, customer_preview, gpu_card, q
                           required_channels_card, texts_editor)
 from app.screens.common import card, page_header
 from app.screens.common import fit_width
+import logging
+from types import SimpleNamespace
+
+logger = logging.getLogger(__name__)
+
 
 _S = {
     "title": ("تجربه‌ی ربات", "Bot experience"),
@@ -84,10 +89,10 @@ _S = {
     "act.url": ("لینک", "Link"), "act.text": ("پاسخ متنی", "Text reply"), "act.phone": ("تماس", "Call"),
     "act.support": ("پشتیبانیِ انسانی", "Human support"), "act.open_catalog": ("باز کردنِ محصولات", "Open catalog"),
     "act.open_cart": ("باز کردنِ سبد", "Open cart"), "act.open_orders": ("باز کردنِ پیگیری", "Open tracking"),
-    "act.checkout": ("نهایی کردنِ سفارش", "Checkout"), "act.ask_ai": ("پرسش از AI", "Ask AI"), "act.share_contact": ("اشتراکِ شماره", "Share contact"),
+    "act.checkout": ("نهایی کردنِ سفارش", "Checkout"), "act.ask_ai": ("پرسش از هوش مصنوعی", "Ask the AI"), "act.share_contact": ("فرستادنِ شماره", "Share contact"),
     "faq.q": ("سؤال", "Question"), "faq.a": ("پاسخ", "Answer"), "faq.limit": ("حداکثر ۳۰ سؤال.", "Max 30 entries."),
     "t.key": ("کلیدِ متن", "Text key"), "t.lang": ("زبان", "Language"), "t.default": ("متنِ پیش‌فرض", "Default text"),
-    "t.override": ("متنِ سفارشیِ شما (خالی = پیش‌فرض)", "Your custom text (empty = default)"),
+    "t.override": ("متنِ سفارشیِ خودت (خالی = پیش‌فرض)", "Your custom text (empty = default)"),
     "t.reset": ("بازگشت به پیش‌فرض", "Reset to default"),
     "h.enabled": ("ساعتِ کاری فعال باشه", "Enable working hours"),
     "h.hint": ("مثلاً 09:00-17:00 یا چند بازه با کاما: 09:00-13:00, 16:00-20:00 (خالی = تعطیل)", "e.g. 09:00-17:00, or several with commas (empty = closed)"),
@@ -95,7 +100,7 @@ _S = {
     "h.timeout": ("بسته‌شدنِ خودکارِ گفتگوی پشتیبانی بعد از (ساعت)", "Auto-close support chats after (hours)"),
     "h.phone": ("شماره‌ی تماسِ مستقیمِ پشتیبانی (برای مشتری)", "Direct support phone (shown to customers)"),
     "h.phone_note": ("متنِ کنارِ شماره (اختیاری: ساعت پاسخ‌گویی، نامِ پشتیبان…)", "Optional line under the number (hours, agent name…)",),
-    "h.phone_bad": ("شماره‌ی تماس باید فقط رقم، +، - و فاصله باشد (۷ تا ۲۰ نویسه).", "The phone may only contain digits, +, -, spaces (7-20 chars)."),
+    "h.phone_bad": ("شماره‌ی تماس باید فقط رقم، +، - و فاصله باشه (۷ تا ۲۰ نویسه).", "The phone may only contain digits, +, -, spaces (7-20 chars)."),
     "h.note": ("ساعتِ کاری فقط برای پیامِ پشتیبانیه؛ فروش ۲۴ ساعته‌ست. منطقه‌ی زمانی: تهران.", "Working hours only affect support messages; selling is 24/7. Timezone: Tehran."),
     "d.mon": ("دوشنبه", "Mon"), "d.tue": ("سه‌شنبه", "Tue"), "d.wed": ("چهارشنبه", "Wed"), "d.thu": ("پنجشنبه", "Thu"),
     "d.fri": ("جمعه", "Fri"), "d.sat": ("شنبه", "Sat"), "d.sun": ("یکشنبه", "Sun"),
@@ -106,19 +111,19 @@ _S = {
     "l.retention": ("نگه‌داریِ داده (روز؛ ۰ = برای همیشه)", "Data retention (days; 0 = forever)"),
     "l.perf": ("سرعت و هزینه‌ی پاسخ", "Answer speed and cost"),
     "l.gpu": ("شتابِ گرافیکی", "GPU acceleration"),
-    "p.note": ("این سه تنظیم، تعدادِ تماس‌های مدل را کم می‌کنند: کشیدنِ پاسخِ تکراری، صبر برای ادغامِ پیام‌هایِ پشتِ‌سرهم و پاسخِ کامل.",
+    "p.note": ("این سه تنظیم، تعدادِ تماس‌های مدل رو کم می‌کنن: کشیدنِ پاسخِ تکراری، صبر برای ادغامِ پیام‌هایِ پشتِ‌سرهم و پاسخِ کامل.",
                  "These three settings cut the number of model calls: cached repeat answers, merging a customer’s rapid messages, and complete answers."),
     "p.cache": ("پاسخِ تکراری چند دقیقه در حافظه بماند (مدل دوباره صدا زده نمی‌شه)", "Keep a repeat answer in memory for a few minutes (no second model call)"),
     "p.cache_minutes": ("سقفِ حافظه‌ی پاسخ (دقیقه؛ ۰ = خاموش)", "Answer cache lifetime (minutes; 0 = off)"),
     "p.wait": ("چند ثانیه از آخرین پیام صبر کنیم تا سؤال کامل بشه (۰ = هر پیام جدا)", "Seconds of silence before one request (0 = answer every message)"),
     "p.cap": ("حداکثرِ صبر برای مشتریِ پر‌پیام (ثانیه)", "Longest a busy customer is made to wait (seconds)"),
     "p.gpu": ("شتابِ گرافیکیِ واقعیِ همین بیلد", "Actual GPU acceleration of this build"),
-    "p.gpu_cpu": ("پردازنده (این نصب CPU است؛ اگر کارتِ NVIDIA داشته باشی، «شتابِ گرافیکی» در همین تب خودش بسته را نصب و فعال می‌کند)",
+    "p.gpu_cpu": ("پردازنده (این نصب CPU است؛ اگر کارتِ NVIDIA داشته باشی، «شتابِ گرافیکی» در همین تب خودش بسته رو نصب و فعال می‌کنه)",
                   "CPU (this build computes on CPU; with an NVIDIA card the “GPU acceleration” card in this tab installs and enables the pack itself)"),
-    "p.gpu_on": ("موتورِ برنامه می‌تواند لایه روی گرافیک بگذارد ({layers})", "This engine can offload layers to the GPU ({layers})"),
+    "p.gpu_on": ("موتورِ برنامه می‌تونه لایه روی گرافیک بگذارد ({layers})", "This engine can offload layers to the GPU ({layers})"),
     "p.saved_restart": ("✅ ذخیره شد و ربات با تنظیماتِ تازه روشن شد.", "✅ Saved; the bot restarted with the new settings."),
     "p.restart_failed": ("ذخیره شد، ولی ربات دوباره روشن نشد: {reason}", "Saved, but the bot did not restart: {reason}"),
-    "p.wait_bad": ("صبرِ حداکثر باید از صبرِ عادی بیشتر باشد.", "The maximum wait must not be shorter than the ordinary wait."),
+    "p.wait_bad": ("صبرِ حداکثر باید از صبرِ عادی بیشتر باشه.", "The maximum wait must not be shorter than the ordinary wait."),
     "i.empty": ("چیزی نیاز به توجه نداره ✅", "Nothing needs attention ✅"),
     "i.orders_waiting": ("⏳ {n} سفارشِ پرداخت‌شده منتظرِ تأییدِ توئه (صفحه‌ی سفارش‌ها)", "⏳ {n} paid order(s) waiting for your confirmation (Orders page)"),
     "i.done": ("انجام شد", "Done"), "i.all": ("همه انجام شد", "Mark all done"),
@@ -126,17 +131,17 @@ _S = {
     "i.inventory_short": ("موجودیِ ناکافی بعد از بازیابی", "Insufficient stock after recovery"),
     "i.bio_confirm": ("بیوگرافیِ فعلیِ ربات رو ببین و تأیید کن (صفحه‌ی «پروفایلِ ربات»)", "Review and confirm the bot's current bio (“Bot profile” page)"),
     "i.bio_too_long": ("متنِ بیوگرافی با خطِ اعتبار از ۱۲۰ کاراکتر بیشتره؛ کوتاهش کن (صفحه‌ی «پروفایلِ ربات»)", "The bio plus the credit line exceeds 120 characters; shorten it (“Bot profile” page)"),
-    "i.low_stock": ("موجودیِ یک محصول کم شد؛ انبار را بررسی کن (صفحه‌ی «محصولات»)", "A product is running low; check your stock (“Products” page)"),
+    "i.low_stock": ("موجودیِ یک محصول کم شد؛ انبار رو بررسی کن (صفحه‌ی «محصولات»)", "A product is running low; check your stock (“Products” page)"),
     "i.invoice_send": ("ارسالِ فاکتور برای مشتری ناموفق بود؛ از صفحه‌ی «مالی ← فاکتورها» دوباره بفرست", "Sending an invoice to a customer failed; resend it from Finance → Invoices"),
     "i.channel_check": ("بررسیِ عضویتِ کانال خطا می‌ده؛ ربات رو ادمینِ کانال کن (تنظیماتِ «تجربه‌ی ربات» ← پیشرفته)", "Channel membership check is failing; make the bot an admin of the channel (“Bot experience” → Advanced)"),
-    "i.broadcast": ("ارسالِ همگانی متوقف شد؛ صفحه‌ی «پیامِ همگانی» را ببین", "A broadcast was paused; see the “Broadcast” page"),
+    "i.broadcast": ("ارسالِ همگانی متوقف شد؛ صفحه‌ی «پیامِ همگانی» رو ببین", "A broadcast was paused; see the “Broadcast” page"),
     "i.lead": ("درخواستِ جدید", "New request"), "i.ai_cap": ("سقفِ AI", "AI cap"), "i.payment_failed": ("خطای پرداخت", "Payment error"),
-    "i.payment_claim": ("مشتری گفته پرداخت کرده — رسید را بررسی کن", "A customer says they paid — check the receipt"), "i.other": ("سایر", "Other"),
+    "i.payment_claim": ("مشتری گفته پرداخت کرده — رسید رو بررسی کن", "A customer says they paid — check the receipt"), "i.other": ("سایر", "Other"),
 }
 
 
 def _num_text(value) -> str:
-    """۳٫۵ → «۳٫۵» نه «۳.۵»یِ انگلیسی؛ عددهایِ اعشاریِ تنظیمات را همان‌طور که هستند نشان می‌ده."""
+    """۳٫۵ → «۳٫۵» نه «۳.۵»یِ انگلیسی؛ عددهایِ اعشاریِ تنظیمات رو همان‌طور که هستند نشان می‌ده."""
     number = float(value or 0)
     return str(int(number)) if number == int(number) else f"{number:.1f}"
 
@@ -159,35 +164,45 @@ def S(key: str, lang: str, **kw) -> str:
 
 def inbox_label(type_: str, lang: str) -> str:
     """ردیف‌هایِ قدیمیِ صندوقِ «نیاز به توجه» با نوعِ حذف‌شده (مثلاً تحویلِ دیجیتال) نباید صفحه را
-    بشکنند — بی‌خطره به «مواردِ دیگر» می‌روند."""
+    بشکنند — بی‌خطره به «مواردِ دیگر» می‌رن."""
     return S(f"i.{type_}" if f"i.{type_}" in _S else "i.other", lang)
 
 
-def build(page: ft.Page, lang: str, settings, save_callback, product_store, order_store, manager=None) -> ft.Control:
+def _build_part1(ctx):
+    lang = ctx.lang
+    page = ctx.page
+    save_callback = ctx.save_callback
+    settings = ctx.settings
     is_store = getattr(settings, "business_mode", "") == "store"
+    ctx.is_store = is_store
 
     def note_control(key: str) -> ft.Text:
         return ft.Text("", key=key, size=12, visible=False)
+    ctx.note_control = note_control
 
     def show(note: ft.Text, text: str, ok: bool) -> None:
         note.value = text
         note.color = theme.SUCCESS if ok else theme.DANGER
         note.visible = bool(text)
         page.update()
+    ctx.show = show
 
     def dd(key: str, label: str, options: list, value, width: int = 260, on_select=None) -> ft.Dropdown:
         return ft.Dropdown(key=key, label=label, border_radius=10, width=width, value=value, on_select=on_select,
                            options=[ft.DropdownOption(key=k, text=text) for k, text in options])
+    ctx.dd = dd
 
     def tile(key: str, title: str, controls: list, expanded: bool = False) -> ft.Control:
         return card(page, ft.ExpansionTile(key=key, expanded=expanded, title=ft.Text(title, size=14.5, weight=ft.FontWeight.W_600), controls=[
             ft.Container(padding=ft.Padding.only(left=6, right=6, bottom=12), content=ft.Column(spacing=10, controls=controls))]), padding=6)
+    ctx.tile = tile
 
     def int_field(raw: str, lo: int, hi: int, label: str) -> int:
         digits = cf.normalize_input(raw or "", 12).replace(",", "")
         if not digits.lstrip("-").isdigit() or not lo <= int(digits) <= hi:
             raise ValueError(f"«{label}» باید عددی بینِ {lo} و {hi} باشه." if lang != "en" else f"“{label}” must be a number between {lo} and {hi}.")
         return int(digits)
+    ctx.int_field = int_field
 
     # ============================================================ ۱) حالت و منو
     def mode_line() -> str:
@@ -220,11 +235,13 @@ def build(page: ft.Page, lang: str, settings, save_callback, product_store, orde
     # N3: بخشِ پایه فقط حالت(نمایشی)/زبان/هشدارِ هوش مصنوعی؛ اندازه‌ی صفحه و حداکثرِ تعداد در تبِ «فروشگاه»
     mode_section = tile("sec_mode", S("sec.mode", lang), [ft.Column(spacing=2, controls=[mode_now, mode_where]), lang_dd, disclosure,
                                                           ft.Button(key="exp_mode_save", content=S("save", lang), on_click=save_mode), mode_note], expanded=True)
+    ctx.mode_section = mode_section
     catalog_section = tile("sec_catalog", S("sec.catalog", lang), [ft.Row(spacing=theme.SPACE_SM, wrap=True, controls=[page_size, max_qty]),
                                                                     ft.Button(key="exp_catalog_save", content=S("save", lang), on_click=lambda e: save_mode(note=catalog_note)), catalog_note], expanded=True)
+    ctx.catalog_section = catalog_section
 
     def on_wizard_applied() -> None:
-        """بعد از «راه‌اندازیِ سریع»: کنترل‌های همین صفحه را با تنظیماتِ تازه هماهن‌گ کن."""
+        """بعد از «راه‌اندازیِ سریع»: کنترل‌های همین صفحه رو با تنظیماتِ تازه هماهن‌گ کن."""
         mode_now.value = mode_line()
         page_size.value, max_qty.value = str(settings.catalog_page_size), str(settings.max_qty_per_item)
         disclosure.value = bool(settings.ai_disclosure_enabled)
@@ -232,26 +249,40 @@ def build(page: ft.Page, lang: str, settings, save_callback, product_store, orde
         render_fields()
 
     wizard_section = quick_setup_card.build(page, lang, settings, save_callback, on_wizard_applied)
+    ctx.wizard_section = wizard_section
 
     # ====================================================== ۲) فیلدهای چک‌اوت
     ui_f: dict = {"fields": [dict(vars(f)) for f in cf.load_fields(settings)], "edit": None}
+    ctx.ui_f = ui_f
     f_list = ft.Column(key="exp_fields_list", spacing=6)
+    ctx.f_list = f_list
     f_note = note_control("exp_fields_note")
+    ctx.f_note = f_note
     f_id = ft.TextField(key="fld_id", label=S("f.id", lang), border_radius=10, width=200)
+    ctx.f_id = f_id
     f_label = ft.TextField(key="fld_label", label=S("f.label", lang), border_radius=10, width=240)
+    ctx.f_label = f_label
     f_prompt = ft.TextField(key="fld_prompt", label=S("f.prompt", lang), border_radius=10)
+    ctx.f_prompt = f_prompt
     f_type = dd("fld_type", S("f.type", lang), [(k, S(f"ftype.{k}", lang)) for k in cf.FIELD_TYPES], "text", 200)
+    ctx.f_type = f_type
     f_required = ft.Switch(key="fld_required", label=S("f.required", lang), value=True)
+    ctx.f_required = f_required
     f_regex = ft.TextField(key="fld_regex", label=S("f.regex", lang), border_radius=10)
+    ctx.f_regex = f_regex
     f_choices = ft.TextField(key="fld_choices", label=S("f.choices", lang), border_radius=10, multiline=True, min_lines=2, max_lines=5)
+    ctx.f_choices = f_choices
     f_min = ft.TextField(key="fld_min", label=S("f.min", lang), border_radius=10, width=130, value="0")
+    ctx.f_min = f_min
     f_max = ft.TextField(key="fld_max", label=S("f.max", lang), border_radius=10, width=130, value="200")
+    ctx.f_max = f_max
     f_form = ft.Container(key="exp_field_form", visible=False, content=ft.Column(spacing=8, controls=[
         ft.Row(spacing=10, wrap=True, controls=[f_label, f_type]), f_prompt, f_required, f_choices,
         ft.ExpansionTile(key="fld_advanced", expanded=False, title=ft.Text(S("f.advanced", lang), size=13), controls=[
             ft.Container(padding=ft.Padding.only(left=6, right=6, bottom=8), content=ft.Column(spacing=8, controls=[f_id, f_regex, ft.Row(spacing=10, controls=[f_min, f_max])]))]),
-        ft.Row(spacing=8, controls=[ft.Button(key="fld_save", content=S("save", lang), on_click=lambda e: save_field()),
+        ft.Row(spacing=8, controls=[ft.Button(key="fld_save", content=S("save", lang), on_click=lambda e: ctx.save_field()),
                                     ft.TextButton(key="fld_cancel", content=S("cancel", lang), on_click=lambda e: close_field_form())])]))
+    ctx.f_form = f_form
 
     def persist_fields(new_list: list) -> bool:
         error = cf.validate_all(new_list)
@@ -264,6 +295,7 @@ def build(page: ft.Page, lang: str, settings, save_callback, product_store, orde
         render_fields()
         show(f_note, S("saved", lang), True)
         return True
+    ctx.persist_fields = persist_fields
 
     def render_fields() -> None:
         rows = []
@@ -277,6 +309,7 @@ def build(page: ft.Page, lang: str, settings, save_callback, product_store, orde
                 ft.IconButton(key=f"fld_del_{i}", icon=ft.Icons.DELETE_OUTLINE_ROUNDED, tooltip=S("delete", lang), on_click=lambda e, i=i: delete_field(i)),
             ]))
         f_list.controls = rows
+    ctx.render_fields = render_fields
 
     def move_field(i: int, delta: int) -> None:
         j = i + delta
@@ -301,10 +334,38 @@ def build(page: ft.Page, lang: str, settings, save_callback, product_store, orde
         f_min.value, f_max.value = str(f.get("min_len", 0)), str(f.get("max_len", 200))
         f_form.visible = True
         page.update()
+    ctx.open_field_form = open_field_form
 
     def close_field_form() -> None:
         f_form.visible = False
         page.update()
+
+
+def _build_part2(ctx):
+    dd = ctx.dd
+    f_choices = ctx.f_choices
+    f_form = ctx.f_form
+    f_id = ctx.f_id
+    f_label = ctx.f_label
+    f_list = ctx.f_list
+    f_max = ctx.f_max
+    f_min = ctx.f_min
+    f_note = ctx.f_note
+    f_prompt = ctx.f_prompt
+    f_regex = ctx.f_regex
+    f_required = ctx.f_required
+    f_type = ctx.f_type
+    lang = ctx.lang
+    note_control = ctx.note_control
+    open_field_form = ctx.open_field_form
+    page = ctx.page
+    persist_fields = ctx.persist_fields
+    render_fields = ctx.render_fields
+    save_callback = ctx.save_callback
+    settings = ctx.settings
+    show = ctx.show
+    tile = ctx.tile
+    ui_f = ctx.ui_f
 
     def save_field() -> None:
         try:
@@ -325,6 +386,7 @@ def build(page: ft.Page, lang: str, settings, save_callback, product_store, orde
         if persist_fields(items):
             f_form.visible = False
             page.update()
+    ctx.save_field = save_field
 
     tpl_dd = dd("fld_template", S("f.template", lang), [(k, S(f"tpl.{k}", lang)) for k in ("physical",)], "physical", 220)
 
@@ -345,6 +407,7 @@ def build(page: ft.Page, lang: str, settings, save_callback, product_store, orde
                                                        tpl_dd, ft.OutlinedButton(key="fld_apply_tpl", content=S("f.apply_template", lang), on_click=apply_template),
                                                        ft.TextButton(key="fld_defaults", content=S("f.defaults", lang), on_click=restore_defaults)]),
         f_form, f_note])
+    ctx.fields_section = fields_section
 
     # ======================================================== ۳) دکمه‌های منو
     ui_b: dict = {"buttons": [dict(b) for b in (settings.custom_buttons or []) if isinstance(b, dict)], "edit": None}
@@ -412,6 +475,7 @@ def build(page: ft.Page, lang: str, settings, save_callback, product_store, orde
     render_buttons()
     buttons_section = tile("sec_buttons", S("sec.buttons", lang), [
         b_list, ft.Button(key="btn_add", content=S("add", lang), icon=ft.Icons.ADD_ROUNDED, on_click=lambda e: open_button_form(None)), b_form, b_note])
+    ctx.buttons_section = buttons_section
 
     # ================================================== ۴) سؤالات متداول
     ui_q: dict = {"items": [dict(i) for i in (settings.faq_items or []) if isinstance(i, dict)]}
@@ -446,17 +510,42 @@ def build(page: ft.Page, lang: str, settings, save_callback, product_store, orde
 
     render_faq()
     faq_section = tile("sec_faq", S("sec.faq", lang), [q_list, q_q, q_a, ft.Button(key="faq_add", content=S("add", lang), icon=ft.Icons.ADD_ROUNDED, on_click=add_faq), q_note])
+    ctx.faq_section = faq_section
 
     # ======================================================== ۵) پیام‌های ربات (N3)
     texts_section = texts_editor.build(page, lang, settings, save_callback)
+    ctx.texts_section = texts_section
 
     # ========================================== ۶) ساعت کاری و پشتیبانی
     wh = settings.working_hours if isinstance(settings.working_hours, dict) else {}
     h_enabled = ft.Switch(key="wh_enabled", label=S("h.enabled", lang), value=bool(wh.get("enabled")))
+    ctx.h_enabled = h_enabled
     day_fields = {d: ft.TextField(key=f"wh_{d}", label=S(f"d.{d}", lang), border_radius=10, width=210, hint_text="09:00-17:00",
                                   value=", ".join((wh.get("days") or {}).get(d, []))) for d in ("sat", "sun", "mon", "tue", "wed", "thu", "fri")}
+    ctx.day_fields = day_fields
     h_message = ft.TextField(key="wh_message", label=S("h.message", lang), border_radius=10, value=str(wh.get("message", "")))
+    ctx.h_message = h_message
     h_timeout = ft.TextField(key="wh_timeout", label=S("h.timeout", lang), border_radius=10, width=fit_width(page, 300), value=str(settings.handoff_timeout_hours))
+    ctx.h_timeout = h_timeout
+
+
+def _build_part3(ctx):
+    day_fields = ctx.day_fields
+    h_enabled = ctx.h_enabled
+    h_message = ctx.h_message
+    h_timeout = ctx.h_timeout
+    int_field = ctx.int_field
+    is_store = ctx.is_store
+    lang = ctx.lang
+    manager = ctx.manager
+    note_control = ctx.note_control
+    order_store = ctx.order_store
+    page = ctx.page
+    product_store = ctx.product_store
+    save_callback = ctx.save_callback
+    settings = ctx.settings
+    show = ctx.show
+    tile = ctx.tile
     sup_phone = ft.TextField(key="sup_phone", label=S("h.phone", lang), border_radius=10, width=240, value=str(settings.support_phone),
                               keyboard_type=ft.KeyboardType.PHONE)
     sup_note = ft.TextField(key="sup_note", label=S("h.phone_note", lang), border_radius=10, value=str(settings.support_direct_note))
@@ -488,6 +577,7 @@ def build(page: ft.Page, lang: str, settings, save_callback, product_store, orde
         ft.Text(S("h.note", lang), size=12, color=theme.text_secondary(page)), h_enabled, ft.Text(S("h.hint", lang), size=11, color=theme.text_secondary(page)),
         ft.Row(spacing=10, wrap=True, controls=list(day_fields.values())), h_message, h_timeout,
         ft.Row(spacing=10, wrap=True, controls=[sup_phone, sup_note]), ft.Button(key="wh_save", content=S("save", lang), on_click=save_hours), h_note])
+    ctx.hours_section = hours_section
 
     # ========================================== ۷) مصرف و محدودیت
     def usage_text() -> str:
@@ -495,6 +585,7 @@ def build(page: ft.Page, lang: str, settings, save_callback, product_store, orde
         try:
             totals = limits.totals() if limits is not None else {"ai_calls": 0, "tokens_est": 0, "chats": 0, "cap_total": settings.max_ai_messages_per_day_total}
         except Exception:  # noqa: BLE001
+            logger.debug("خطایِ نادیده‌گرفته‌شده در usage_text", exc_info=True)
             totals = {"ai_calls": 0, "tokens_est": 0, "chats": 0, "cap_total": settings.max_ai_messages_per_day_total}
         cap = totals["cap_total"] or "∞"
         return S("l.today", lang, calls=totals["ai_calls"], cap=cap, tokens=totals["tokens_est"], chats=totals["chats"])
@@ -527,6 +618,7 @@ def build(page: ft.Page, lang: str, settings, save_callback, product_store, orde
 
     limits_section = tile("sec_limits", S("sec.limits", lang), [usage_info, l_kill, ft.Row(spacing=10, wrap=True, controls=[l_chat, l_total, l_retention]),
                                                                  ft.Button(key="lim_save", content=S("save", lang), on_click=save_limits), l_note])
+    ctx.limits_section = limits_section
 
     # ============================================ ۸) نیاز به توجه
     inbox_col = ft.Column(key="exp_inbox_list", spacing=6)
@@ -551,12 +643,15 @@ def build(page: ft.Page, lang: str, settings, save_callback, product_store, orde
 
     render_inbox()
     inbox_section = tile("sec_inbox", S("sec.inbox", lang), [inbox_col, ft.TextButton(key="inbox_all", content=S("i.all", lang), on_click=inbox_all)])
+    ctx.inbox_section = inbox_section
 
     # ============================================ پروفایلِ ربات (N17)
     profile_section = bot_profile_card.build(page, lang, settings, save_callback, manager)
+    ctx.profile_section = profile_section
 
     # ============================================ عضویتِ اجباریِ کانال (N13)
     channels_section = required_channels_card.build(page, lang, settings, save_callback, manager)
+    ctx.channels_section = channels_section
 
     # ====================================== ۸-الف) سرعت و هزینه (قلم‌های ۱۴، ۱۷، ۱۸)
     def gpu_line() -> str:
@@ -594,6 +689,7 @@ def build(page: ft.Page, lang: str, settings, save_callback, product_store, orde
                     manager.restart()
                     text, good = S("p.saved_restart", lang), True
                 except Exception as exc:  # noqa: BLE001 — تنظیم ذخیره شد؛ فقط راه‌اندازیِ دوباره نشد
+                    logger.debug("خطایِ نادیده‌گرفته‌شده در work", exc_info=True)
                     text, good = S("p.restart_failed", lang, reason=str(exc)), False
                 common.run_on_ui(page, lambda: (show(p_note, text, good), page.update()))
 
@@ -605,15 +701,40 @@ def build(page: ft.Page, lang: str, settings, save_callback, product_store, orde
         ft.Text(S("p.note", lang), size=12, color=theme.text_secondary(page)), gpu_info, p_cache,
         ft.Row(spacing=10, wrap=True, controls=[p_minutes, p_wait, p_cap]),
         ft.Button(key="perf_save", content=S("save", lang), on_click=save_perf), p_note])
+    ctx.perf_section = perf_section
 
     # ============================================ ۸.۵) شتابِ گرافیکی (قلم ۲ِ باگ‌هایِ تازه)
     gpu_section = gpu_card.build(page, lang, settings, save_callback)
+    ctx.gpu_section = gpu_section
 
     # ================================================ ۹) پیش‌نمایش
     preview_section = tile("sec_preview", S("sec.preview", lang), [customer_preview.build(page, lang, settings, product_store, order_store)])
+    ctx.preview_section = preview_section
 
     # N3: چهار تب (شروع سریع · فروشگاه · پیام‌ها · پیشرفته)؛ همه‌ی کنترل‌ها همیشه در درخت‌اند (فقط نمایش عوض می‌شه)
     shop_hint = ft.Text(S("shop.only", lang), key="exp_shop_hint", size=12.5, color=theme.text_secondary(page), visible=not is_store)
+    ctx.shop_hint = shop_hint
+
+
+def _build_part4(ctx):
+    buttons_section = ctx.buttons_section
+    catalog_section = ctx.catalog_section
+    channels_section = ctx.channels_section
+    faq_section = ctx.faq_section
+    fields_section = ctx.fields_section
+    gpu_section = ctx.gpu_section
+    hours_section = ctx.hours_section
+    inbox_section = ctx.inbox_section
+    lang = ctx.lang
+    limits_section = ctx.limits_section
+    mode_section = ctx.mode_section
+    page = ctx.page
+    perf_section = ctx.perf_section
+    preview_section = ctx.preview_section
+    profile_section = ctx.profile_section
+    shop_hint = ctx.shop_hint
+    texts_section = ctx.texts_section
+    wizard_section = ctx.wizard_section
     tab_defs = [
         ("quick", S("tab.quick", lang), [wizard_section, mode_section, profile_section, preview_section]),
         ("shop", S("tab.shop", lang), [shop_hint, catalog_section, fields_section, buttons_section]),
@@ -622,7 +743,9 @@ def build(page: ft.Page, lang: str, settings, save_callback, product_store, orde
          [hours_section, channels_section, perf_section, gpu_section, limits_section, inbox_section]),
     ]
     panels = {tid: ft.Column(key=f"exp_panel_{tid}", spacing=14, visible=(tid == "quick"), controls=ctrls) for tid, _label, ctrls in tab_defs}
+    ctx.panels = panels
     tab_buttons: dict = {}
+    ctx.tab_buttons = tab_buttons
     current_tab = {"id": "quick"}
 
     def style_tabs() -> None:
@@ -645,6 +768,15 @@ def build(page: ft.Page, lang: str, settings, save_callback, product_store, orde
         tab_buttons[tid] = ft.TextButton(key=f"exp_tab_{tid}", content=label, on_click=lambda e, t=tid: select_tab(t))
     style_tabs()
 
+
+def build(page: ft.Page, lang: str, settings, save_callback, product_store, order_store, manager=None) -> ft.Control:
+    ctx = SimpleNamespace(lang=lang, manager=manager, order_store=order_store, page=page, product_store=product_store, save_callback=save_callback, settings=settings)
+    _build_part1(ctx)
+    _build_part2(ctx)
+    _build_part3(ctx)
+    _build_part4(ctx)
+    panels = ctx.panels
+    tab_buttons = ctx.tab_buttons
     return common.screen_frame(page, page_header(page, ft.Icons.TUNE_ROUNDED, S("title", lang), S("subtitle", lang)),
                                [ft.Row(key="exp_tabs", spacing=theme.SPACE_SM, wrap=True, controls=list(tab_buttons.values())), *panels.values()],
                                key="bot_experience_page")

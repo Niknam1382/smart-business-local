@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """بررسیِ یک Release منتشرشده: همه‌ی فایل‌هایِ لازم هست؟ (۱٫۲٫۲)
 
-    python scripts/check_release.py v1.2.2
+    python scripts/check_release.py v1.2.3
 
 نتیجه را به زبانِ ساده می‌گوید: کدام فایل هست، کدام کم است و برایِ هر کمبود چه باید کرد. بدونِ توکن کار می‌کند
 (Release عمومی است). کدِ خروج: ۰ = همه چیز هست، ۱ = چیزی کم است، ۲ = دسترسی به GitHub ممکن نشد.
@@ -20,6 +20,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from app import branding  # noqa: E402
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 APP_PREFIX = "SmartBusinessLocal"
 SUMS_NAME = "SHA256SUMS.txt"
@@ -79,9 +83,9 @@ def main(argv=None, opener=urllib.request.urlopen) -> int:
         try:
             sys.stdout.reconfigure(encoding="utf-8")
         except Exception:  # noqa: BLE001
-            pass
+            logger.warning("خطایِ نادیده‌گرفته‌شده در main", exc_info=True)
     parser = argparse.ArgumentParser(description="بررسیِ کامل‌بودنِ یک Release")
-    parser.add_argument("tag", help="مثلاً v1.2.2")
+    parser.add_argument("tag", help="مثلاً v1.2.3")
     parser.add_argument("--repo", default=branding.GITHUB_REPO)
     args = parser.parse_args(argv)
     try:
@@ -90,6 +94,7 @@ def main(argv=None, opener=urllib.request.urlopen) -> int:
         print("این تگ Release ندارد (یا هنوز ساخته نشده)." if exc.code == 404 else f"GitHub خطا داد ({exc.code}).")
         return 2
     except Exception as exc:  # noqa: BLE001
+        logger.warning("خطایِ نادیده‌گرفته‌شده در main", exc_info=True)
         print(f"به GitHub وصل نشدم: {type(exc).__name__}")
         return 2
     present, missing = evaluate(args.tag, names)

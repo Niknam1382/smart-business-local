@@ -20,7 +20,7 @@ from app.core.bot_pipeline import IncomingMessage
 TG_CHANNEL = {"platform": "telegram", "channel": "@shop_channel", "title": "کانال فروشگاه"}
 BALE_CHANNEL = {"platform": "bale", "channel": "@bale_channel", "title": "کانال بله"}
 WELCOME = "به فروشگاه خوش اومدی"
-GATE = "اول توی کانالِ زیر عضو شو"
+GATE = "اول توی کانالِ زیر عضو بشید"
 OWNER = "900"
 
 
@@ -85,7 +85,7 @@ def test_non_member_sees_the_join_prompt_then_joins_and_enters_the_shop(env):
     env.tg.member_status["@shop_channel"] = "member"
     env.joined(env.tg, "111")
     env.wait(env.tg, "111", WELCOME)
-    assert env.tg.callback_answers[-1]["text"] == "✅ عضویتت تأیید شد؛ خوش اومدی!" and env.tg.callback_answers[-1]["show_alert"] == "false"
+    assert env.tg.callback_answers[-1]["text"] == "✅ عضویتتون تأیید شد؛ خوش اومدید!" and env.tg.callback_answers[-1]["show_alert"] == "false"
     assert {"chat_id": "111", "message_id": "1"} in env.tg.deleted  # پیامِ «اول عضو شو» جمع شد
 
 
@@ -261,11 +261,11 @@ def test_stop_and_start_toggle_the_broadcast_opt_out_and_never_reach_the_ai(env)
     env.tg.push_message("111", "/start")
     env.wait(env.tg, "111", WELCOME)
     env.tg.push_message("111", "/stop")
-    env.wait(env.tg, "111", "دیگه پیامِ همگانی برات نمی‌فرستیم")
+    env.wait(env.tg, "111", "دیگه پیامِ همگانی براتون نمی‌فرستیم")
     assert env.customers.get("telegram", "111").opted_out
     assert env.manager.broadcasts.summary(bc.Audience()).total == 0
     env.tg.push_message("111", "/start")
-    env.wait(env.tg, "111", "دوباره پیام‌های همگانی برات فعال شد")
+    env.wait(env.tg, "111", "دوباره پیام‌های همگانی براتون فعال شد")
     assert not env.customers.get("telegram", "111").opted_out and env.manager.broadcasts.summary(bc.Audience()).total == 1
     env.tg.push_message("111", "/start")  # بارِ دوم: دیگر خطِ «فعال شد» نه
     env.wait(env.tg, "111", WELCOME)

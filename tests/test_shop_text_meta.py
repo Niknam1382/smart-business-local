@@ -81,7 +81,7 @@ def test_display_roundtrip_is_lossless_for_all_defaults_and_languages():
 def test_display_uses_persian_names_and_preview_shows_real_values():
     shown = meta.to_display("pay.left", shop_texts.default("pay.left", "fa"))
     assert "{تعدادِ دقیقه}" in shown
-    assert meta.preview("pay.left", shown) == "⏳ تا 15 دقیقه‌ی دیگه موجودی برات رزرو شده."
+    assert meta.preview("pay.left", shown) == "⏳ تا 15 دقیقه‌ی دیگه موجودی براتون رزرو شده."
     assert meta.preview("order.head", "سفارش {شماره‌ی سفارش} ثبت شد") == "سفارش 12 ثبت شد"
     assert meta.preview("cart.warn_short", "فقط {تعدادِ موجود} عدد از {نامِ محصول}") == "فقط 3 عدد از هدفون"
     # معنیِ «تعداد» در هر پیام فرق می‌کنه

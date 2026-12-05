@@ -37,6 +37,10 @@ from typing import Optional
 
 from app.core import jalali
 from app.core.invoices import ANON_NAME, DEFAULT_SELLER_NAME, Invoice
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 MAX_LOGO_BYTES = 300 * 1024
 _PAY_LABEL = {"card_to_card": ("کارت‌به‌کارت", "Card to card"), "bale_pay": ("بله‌پی", "Bale Pay")}
@@ -267,6 +271,7 @@ def _qr_png(text: str) -> Optional[bytes]:
         segno.make(text, error="M").save(buffer, kind="png", scale=4, border=1)
         return buffer.getvalue()
     except Exception:  # noqa: BLE001 — نبود QR یعنی فاکتور ساخته می‌شود
+        logger.warning("خطایِ نادیده‌گرفته‌شده در _qr_png", exc_info=True)
         return None
 
 
@@ -381,7 +386,7 @@ class _InvoicePDF:
             try:
                 pdf.image(BytesIO(logo), x=15, y=top + 2.5, h=15)
             except Exception:  # noqa: BLE001 — لوگوی خراب فاکتور را نمی‌اندازد
-                pass
+                logger.warning("خطایِ نادیده‌گرفته‌شده در letterhead", exc_info=True)
         pdf.set_xy(12, top + 4.5)
         pdf.set_font("V", "B", 15 if self.paper == "A4" else 13)
         pdf.set_text_color(255, 255, 255)
@@ -611,6 +616,7 @@ class _InvoicePDF:
                 pdf.cell(60, 4, seller_name(seller), new_x="LMARGIN", new_y="NEXT")  # همان نامِ سربرگ/پابرگ
                 pdf.set_y(footer_top + 21)
             except Exception:  # noqa: BLE001
+                logger.warning("خطایِ نادیده‌گرفته‌شده در closing", exc_info=True)
                 pdf.set_y(footer_top)
         # سه متنِ پایانیِ قابلِ شخصی‌سازی (قلم ۸): تشکرِ مالک، پاورقیِ مالک، سلبِ مسئولیتِ مالک یا پیش‌فرض
         thanks = clean(seller.get("thanks", ""), 200)

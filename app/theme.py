@@ -183,7 +183,7 @@ def text_secondary(page: ft.Page) -> str:
     return TEXT_SECONDARY_DARKMODE if page.theme_mode == ft.ThemeMode.DARK else TEXT_SECONDARY_LIGHT
 
 
-HERO_END = "#7C3AED"  # سرِ بنفشِ گرادیانِ برند (بنرِ خانه، آیکنِ سرتیتر، آیتمِ فعالِ منو)
+HERO_END = "#3730A3"  # سرِ ایندیگویِ عمیقِ گرادیانِ برند (۱٫۲٫۳: هم‌رنگِ لوگویِ تازه؛ قبلاً بنفشِ گل‌آلود)
 
 
 def card_shadow(page: ft.Page) -> ft.BoxShadow:

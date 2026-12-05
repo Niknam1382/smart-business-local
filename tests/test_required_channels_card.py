@@ -168,7 +168,7 @@ def test_access_test_without_a_manager_asks_to_turn_the_bot_on():
     r = Rig(with_manager=False)
     r.add("@shop_channel")
     fire(r.f("rc_test_telegram_@shop_channel"), "on_click")
-    assert "اول ربات را روشن کن" in r.note()[0]
+    assert "اول ربات رو روشن کن" in r.note()[0]
 
 
 def test_english_card():

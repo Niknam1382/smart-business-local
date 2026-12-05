@@ -522,6 +522,7 @@ def export_diagnostics(dest: Optional[Path] = None, *, data_dir: Optional[Path] 
 
         flet_version = getattr(flet, "__version__", "?")
     except Exception:  # noqa: BLE001
+        logger.warning("خطایِ نادیده‌گرفته‌شده در export_diagnostics", exc_info=True)
         flet_version = "?"
 
     info = "\n".join(

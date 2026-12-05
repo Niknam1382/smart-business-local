@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import logging
 import os
+import threading
 import stat
 import time
 
@@ -29,16 +30,19 @@ PROBLEM_KEY_RESET = "key_reset"  # فایلِ کلید خراب/خالی بود 
 PROBLEM_UNREADABLE = "unreadable"  # مقدارِ رمزشده با کلیدِ فعلی باز نشد (کلیدِ گم‌شده/عوض‌شده)
 
 _problem = ""
+_problem_lock = threading.Lock()  # C4: decrypt() از نخ‌هایِ ربات و UI هم‌زمان صدا زده می‌شود
 
 
 def problem() -> str:
     """``""`` یا یکی از ``PROBLEM_*``؛ رابط برایِ نمایشِ هشدارِ فارسی از آن می‌خواند."""
-    return _problem
+    with _problem_lock:
+        return _problem
 
 
 def clear_problem() -> None:
     global _problem
-    _problem = ""
+    with _problem_lock:
+        _problem = ""
 
 
 def _key_path():
@@ -49,15 +53,19 @@ def _valid(raw: bytes) -> bool:
     try:
         Fernet(raw)
     except Exception:  # noqa: BLE001 — ValueError/TypeError برایِ کلیدِ خالی/کوتاه/نامعتبر
+        logger.warning("خطایِ نادیده‌گرفته‌شده در _valid", exc_info=True)
         return False
     return True
 
 
 def _write_key_atomic(path, key: bytes) -> None:
     tmp = path.with_name(path.name + ".tmp")
-    tmp.write_bytes(key)
+    # از همان لحظه‌یِ ساخته‌شدن فقط برایِ همین کاربر (۱٫۲٫۳؛ قبلاً اول با دسترسیِ پیش‌فرض ساخته می‌شد و بعد chmod)
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, stat.S_IRUSR | stat.S_IWUSR)
+    with os.fdopen(fd, "wb") as handle:
+        handle.write(key)
     try:
-        tmp.chmod(stat.S_IRUSR | stat.S_IWUSR)  # فقط همین کاربر بتونه بخونه/بنویسه
+        tmp.chmod(stat.S_IRUSR | stat.S_IWUSR)  # اگر tmp از قبل بود، دسترسی‌اش هم بسته شود
     except OSError:
         pass  # روی ویندوز ممکنه chmod این‌طوری اثر نکنه؛ بی‌خطره
     os.replace(tmp, path)
@@ -78,7 +86,8 @@ def get_or_create_key() -> bytes:
             os.replace(path, path.with_name(f"{_KEY_FILE_NAME}.bad-{int(time.time())}"))
         except OSError:
             pass
-        _problem = PROBLEM_KEY_RESET
+        with _problem_lock:
+            _problem = PROBLEM_KEY_RESET
         logger.error("فایلِ secret.key خالی یا خراب بود؛ کلیدِ تازه ساخته شد (توکن‌ها باید دوباره وارد شوند)")
     key = Fernet.generate_key()
     _write_key_atomic(path, key)
@@ -100,7 +109,10 @@ def decrypt(token: str) -> str:
     try:
         return f.decrypt(token.encode("utf-8")).decode("utf-8")
     except InvalidToken:
-        if not _problem:
-            _problem = PROBLEM_UNREADABLE
+        with _problem_lock:
+            first = not _problem
+            if first:
+                _problem = PROBLEM_UNREADABLE
+        if first:
             logger.error("یک مقدارِ رمزشده با کلیدِ فعلی باز نشد (کلیدِ گم‌شده یا عوض‌شده)")
         return ""

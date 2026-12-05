@@ -1,0 +1,53 @@
+name: مشکلِ مدل / هوش مصنوعی | Model / AI problem
+description: "مدل دانلود یا بار نمی‌شه، جواب نمی‌ده، خیلی کنده یا غلط جواب می‌ده | The model will not download or load, does not answer, is very slow or answers wrongly"
+labels: ["model", "bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        اول «بررسیِ مدل» رو بزن؛ بدونِ گزارشش نمی‌شه فهمید مشکل از فایل، رم، کارت‌گرافیک یا خودِ مدله، پس این فیلد **اجباریه**.
+        صفحهٔ «هوش مصنوعی» ← «بررسیِ مدل» ← «باز کردنِ پوشهٔ گزارش» ← محتوایِ `model-diagnose.txt`.
+        Press "Check the model" first. Without its report we cannot tell whether the file, the RAM, the GPU or the model is at fault, so that field is **required**.
+        Remove bot tokens and customer data from anything you paste.
+  - type: textarea
+    id: modelcheck
+    attributes:
+      label: "گزارشِ «بررسیِ مدل» | Model check report"
+      description: "محتوایِ کاملِ `model-diagnose.txt` | The full content of `model-diagnose.txt`"
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: "نامِ مدل | Model name"
+      description: "اسمِ مدل در فهرست (یا «فایلِ دستی» و نامِ فایل) | The name in the catalog (or 'own file' and the file name)"
+      placeholder: "qwen25-3b"
+    validations:
+      required: true
+  - type: input
+    id: hardware
+    attributes:
+      label: "رم و کارت‌گرافیک | RAM and GPU"
+      description: "مثلاً ۱۶ گیگ رم، بدونِ کارت‌گرافیک جدا | For example 16 GB RAM, no dedicated GPU"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: "نسخهٔ برنامه و سیستم‌عامل | App version and OS"
+      placeholder: "1.2.3 / Windows 11"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: "چی شد؟ | What happened?"
+      description: "چه کاری کردی و چی دیدی؟ دانلود نشد، بار نشد، یا جواب غلط/کند بود؟ | What did you do and what did you see: did not download, did not load, wrong or slow answers?"
+    validations:
+      required: true
+  - type: dropdown
+    id: gpu
+    attributes:
+      label: "بسته‌یِ GPU نصب است؟ | Is the GPU pack installed?"
+      options: ["نه | No", "بله | Yes", "نمی‌دونم | Not sure"]

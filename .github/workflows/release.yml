@@ -3,7 +3,7 @@ name: Release builds
 # ساخت آرتیفکت‌های نسخه روی ماشین‌های واقعیِ گیت‌هاب (از روی ماشینِ توسعه‌دهنده نمی‌شود exe ویندوزی
 # ساخت؛ هر آرتیفکت روی رانرِ همان سیستم‌عامل ساخته می‌شود).
 #
-# فقط با تگِ نسخه (v1.2.3) یا اجرای دستی از تبِ Actions — نه با هر push. تگ باید با app/version.py
+# فقط با تگِ نسخه (v1.2.4) یا اجرای دستی از تبِ Actions — نه با هر push. تگ باید با app/version.py
 # بخونه؛ اولین گام همین را چک می‌کنه و می‌شکنه.
 #
 # ⚠️ «نسخه‌ی قابل‌حمل/فلش» ساخته نمی‌شه. تحویلِ هر سیستم‌عامل (scripts/package_release.py):
@@ -36,9 +36,79 @@ concurrency:
 permissions:
   contents: read
 
+# Security gates: security.yml runs pip-audit, gitleaks, and SBOM on a schedule and on dispatch.
+# A CRITICAL/HIGH pip-audit finding or a real gitleaks leak blocks the security workflow now.
+# Releases should not be published after a blocking security failure; CI lint + linux test remain the
+# mandatory build gate in this workflow. Before publishing, confirm the latest security run passed.
+
 jobs:
+  # دروازه‌یِ اجباریِ تست/سینتکس (۱٫۲٫۴): یک‌بار روی لینوکس اجرا می‌شود و هر دو بیلد
+  # به آن نیاز دارند. اگر این job قرمز شود، هیچ آرتیفکتی ساخته و هیچ Releaseی منتشر نمی‌شود.
+  # وابستگی‌ها از requirements-release.txt می‌آیند (هم ابزارِ تست، هم flet-cli/pyinstaller)،
+  # پس همان محیطی است که بعداً بیلد می‌شود — نه یک محیطِ جداگانه با وابستگیِ ناقص.
+  gate:
+    name: Test gate (required) · syntax + tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-release.txt
+
+      - name: Install release dependencies
+        shell: bash
+        env:
+          CMAKE_BUILD_TYPE: Release
+        run: |
+          set -o pipefail
+          mkdir -p logs
+          CONSTRAINT=""
+          if [ -f constraints.txt ]; then CONSTRAINT="-c constraints.txt"; echo "Using constraints.txt"; fi
+          {
+            python -m pip install --upgrade pip
+            for attempt in 1 2 3; do
+              python -m pip cache purge
+              if python -m pip install --no-cache-dir --retries 10 --timeout 120 -r requirements-release.txt $CONSTRAINT; then
+                break
+              fi
+              if [ "$attempt" -eq 3 ]; then
+                exit 1
+              fi
+              echo "Dependency installation failed on attempt $attempt; retrying without cached wheels."
+            done
+          } 2>&1 | tee logs/install.log || { bash scripts/ci_fail_report.sh "Install release dependencies" logs/install.log; exit 1; }
+
+      - name: Syntax check (compileall)
+        shell: bash
+        run: |
+          python -m compileall -q app tests run.py
+
+      - name: Run full test suite (required)
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p logs
+          python -m pytest -ra --tb=short 2>&1 | tee logs/pytest.log \
+            || { bash scripts/ci_fail_report.sh "pytest (release gate)" logs/pytest.log; exit 1; }
+
+      - name: Upload gate logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-gate-logs
+          path: logs/*
+          if-no-files-found: ignore
+          retention-days: 14
+
   build:
     name: Build (${{ matrix.os_name }}) · artifacts are mandatory
+    needs: gate
     runs-on: ${{ matrix.runner }}
     # سقفِ زمان: پیش‌فرضِ گیت‌هاب ۶ ساعت است، پس یک رانرِ گم‌شده می‌تواند ساعت‌ها job را
     # باز بگذارد و Release منتشر نشود. ۴۵ دقیقه از واقعی‌ترین بیلد (≈۱۰ دقیقه) دور است.
@@ -122,7 +192,7 @@ jobs:
             python -m pip install --upgrade pip
             for attempt in 1 2 3; do
               python -m pip cache purge
-              if python -m pip install --no-cache-dir --retries 10 --timeout 120 -r requirements-dev.txt $CONSTRAINT; then
+              if python -m pip install --no-cache-dir --retries 10 --timeout 120 -r requirements-release.txt $CONSTRAINT; then
                 break
               fi
               if [ "$attempt" -eq 3 ]; then
@@ -201,13 +271,8 @@ jobs:
               print(f"::warning title=llama-cpp-python import failed::{exc!r} (فقط اگر build نمی‌شود مشکل است)")
           print("Dependency gate OK")
 
-      # ۱٫۲٫۰: شکستِ تست باید ساخت و انتشار را متوقف کند (قبلاً continue-on-error بود و نسخه‌ی معیوب
-      # می‌توانست منتشر شود).
-      # فقط روی لینوکس (همان‌جا که تست‌ها نوشته و تأیید شده‌اند). روی ویندوز چند تستِ زمان‌سنج/فایل‌سیستمیِ
-      # شناخته‌شده با NTFS رقابت می‌کنند و بی‌دلیل قرمز می‌شوند؛ نتیجه‌ی آن‌ها در ci.yml (آگاهی‌دهنده) دیده می‌شود.
-      - name: Run tests before building (required, linux)
-        if: matrix.os_name == 'linux'
-        run: python -m pytest
+      # تست‌ها یک‌بار در jobِ gate اجرا می‌شوند (needs: gate). اجرایِ دوباره‌ی همان مجموعه
+      # روی هر پلتفرم فقط زمان می‌برد و نسخه‌هایِ ویندوزی را با تست‌هایِ زمان‌سنجِ NTFS قرمز می‌کرد.
 
       # نکته: آرگومانِ PyInstaller باید به شکلِ «--pyinstaller-build-args=--collect-all=llama_cpp»
       # (با علامتِ =) بیاد؛ شکلِ جداشده رو argparse گزینه‌ی ناشناخته حساب می‌کنه و ساخت با
@@ -330,7 +395,7 @@ jobs:
           cat SHA256SUMS.txt
           sha256sum -c SHA256SUMS.txt
 
-      # نامِ واقعیِ فایل‌ها «SmartBusinessLocal-1.2.3-…» است (بدونِ پیشوندِ v تگ)؛ یادداشتِ Release باید همین را بنویسد.
+      # نامِ واقعیِ فایل‌ها «SmartBusinessLocal-1.2.4-…» است (بدونِ پیشوندِ v تگ)؛ یادداشتِ Release باید همین را بنویسد.
       - name: Export release version (tag without the leading v)
         run: echo "RELEASE_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
 

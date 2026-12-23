@@ -16,9 +16,12 @@ app/theme.py)، بدونِ گرادیان. در اندازه‌هایِ کوچک
 from __future__ import annotations
 
 import argparse
+import logging
 import math
 import sys
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUT = ROOT / "assets" / "icons"
@@ -338,9 +341,25 @@ def render_android_layers(canvas: int = 432, name: str = "bag"):
 # ----------------------------------------------------------------- تصویرِ GitHub و بنر
 
 
+def _has_raqm() -> bool:
+    """آیا Pillow با libraqm ساخته شده؟ (شکل‌دهیِ کاملِ فارسی)
+
+    بعضی محیط‌ها (ویندوز/محیطِ تستِ بدونِ raqm) این کتابخانه را ندارند؛ در آن حالت آیکن‌ها
+    با موتورِ سادهٔ Pillow ساخته می‌شوند تا ساختِ لوگو به‌خاطرِ یک قابلیتِ اختیاری نشکند.
+    """
+    try:
+        from PIL import features
+
+        return bool(features.check("raqm"))
+    except Exception:  # noqa: BLE001 — نبودِ Pillow.features نباید ساخت را بشکند
+        logger.warning("بررسیِ پشتیبانیِ raqm ممکن نشد؛ چیدمانِ سادهٔ Pillow استفاده می‌شود", exc_info=True)
+        return False
+
+
 def _font(name: str, size: int):
     _, ImageFont, _ = _pillow()
-    return ImageFont.truetype(str(FONT_DIR / name), size, layout_engine=ImageFont.Layout.RAQM)
+    engine = ImageFont.Layout.RAQM if _has_raqm() else ImageFont.Layout.BASIC
+    return ImageFont.truetype(str(FONT_DIR / name), size, layout_engine=engine)
 
 
 def _fit_font(name: str, text: str, size: int, max_width: int):
@@ -354,8 +373,11 @@ def _fit_font(name: str, text: str, size: int, max_width: int):
 
 
 def _rtl_line(draw, xy_right, text, font, fill):
-    """متنِ فارسی راست‌چین با شکل‌دهیِ raqm."""
-    draw.text(xy_right, text, font=font, fill=fill, anchor="ra", direction="rtl", language="fa")
+    """متنِ فارسی راست‌چین؛ با raqm راست‌به‌چپِ کامل، بدونِ آن فقط راست‌چین."""
+    if _has_raqm():
+        draw.text(xy_right, text, font=font, fill=fill, anchor="ra", direction="rtl", language="fa")
+    else:
+        draw.text(xy_right, text, font=font, fill=fill, anchor="ra")
 
 
 def render_social_preview(width: int = 1280, height: int = 640):

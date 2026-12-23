@@ -211,7 +211,8 @@ def test_reject_notifies_customer_with_refund_note(rig):
     assert "رد شد" in reply and "به مشتری اطلاع داده شد" in reply
     assert rig.orders.get(oid).status == "rejected" and rig.products.get(pid).stock_quantity == 5
     [(_, chat, text, _)] = rig.delivered
-    assert chat == "10" and "تایید نشد" in text and "برمی‌گردونه" in text
+    # متنِ مشتری از ۱٫۲٫۳ با «تأیید» (همزه‌دار) نوشته می‌شود؛ این تست با متنِ قدیمی «تایید» می‌ماند و می‌شکست
+    assert chat == "10" and "تأیید نکرد" in text and "برمی‌گردونه" in text
 
 
 def test_persian_aliases_and_persian_digits(rig):
@@ -449,7 +450,7 @@ def test_owner_reject_from_chat_tells_the_customer(tmp_path, tg, bale, monkeypat
         tg.push_message(900, "/orders")
         assert wait_until(lambda: got(tg, 900, "منتظر تایید: 1"), timeout=20)
         tg.push_message(900, f"/reject {oid}")
-        assert wait_until(lambda: got(tg, 10, "تایید نشد"), timeout=20)
+        assert wait_until(lambda: got(tg, 10, "تأیید نکرد"), timeout=20)
         assert orders.get(oid).status == "rejected" and products.get(pid).stock_quantity == 5
     finally:
         manager.stop(timeout=10)

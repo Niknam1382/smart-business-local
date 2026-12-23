@@ -32,7 +32,7 @@
   (see below) — a real incident where `fpdf 1.7.2` was installed instead of `fpdf2` silently broke every
   Persian PDF invoice with `UnicodeDecodeError: cp1252` inside `add_font`.
 
-## Publishing checklist (1.2.3) · فهرستِ انتشار
+## Publishing checklist (1.2.4) · فهرستِ انتشار
 
 1. **CI سبز** روی `main` (Actions ← CI).
 2. **تگ:** `git tag v<نسخه>` و `git push origin v<نسخه>` → کارِ «Release builds» شروع می‌شود (حدود ۱۵ دقیقه). اگر تگ را باید جابه‌جا کنی:
@@ -54,15 +54,15 @@
 ### Release steps
 
 1. Put the final code on `main` and make sure **Actions → CI** is green.
-2. Set the version in `app/version.py` (e.g. `1.2.3`) and add a `## [1.2.3]` section to `CHANGELOG.md`. Then append the
+2. Set the version in `app/version.py` (e.g. `1.2.4`) and add a `## [1.2.4]` section to `CHANGELOG.md`. Then append the
    **previous** number to `RELEASED_VERSIONS` in `tests/test_version_consistency.py` — that list is what lets the docs keep
    citing real history (runners check out no tags, so git alone is not enough there). The workflow's first
    step refuses a tag that does not match `app/version.py`, so bump **before** tagging.
 3. Tag and push (the tag must be exactly `v` + that version):
 
 ```bash
-git tag -a v1.2.3 -m "v1.2.3"
-git push origin v1.2.3
+git tag -a v1.2.4 -m "v1.2.4"
+git push origin v1.2.4
 ```
 
 4. **Actions → Release builds** runs on the three OSes: dependency gate → `flet pack` (PyInstaller) →
@@ -131,7 +131,7 @@ shasum -a 256 -c SHA256SUMS.txt
 
 ```powershell
 # Windows (PowerShell) — compare the printed hash with SHA256SUMS.txt
-Get-FileHash -Algorithm SHA256 .\SmartBusinessLocal-1.2.3-windows-setup.exe
+Get-FileHash -Algorithm SHA256 .\SmartBusinessLocal-1.2.4-windows-setup.exe
 ```
 
 Hashes are published in the same GitHub Release, so they prove *integrity* (a corrupt or tampered
@@ -144,7 +144,7 @@ pip install -r requirements-dev.txt
 flet pack run.py --name SmartBusinessLocal --add-data "assets:assets" \
   --pyinstaller-build-args=--collect-all=llama_cpp -y        # Windows: --add-data "assets;assets"
 # Windows only, before packaging: installer/SmartBusinessLocal.iss → release/
-iscc /DAppVersion=1.2.3 installer\SmartBusinessLocal.iss
+iscc /DAppVersion=1.2.4 installer\SmartBusinessLocal.iss
 python scripts/package_release.py --os linux --dist dist --out release    # windows | macos | linux
 ```
 
@@ -152,6 +152,17 @@ python scripts/package_release.py --os linux --dist dist --out release    # wind
 > (with `=`); the space-separated form fails with `unrecognized arguments`. `--collect-all=llama_cpp` is
 > required because `llama_cpp` loads native `.pyd`/`.so` files that PyInstaller does not see from the
 > imports alone.
+
+### Release dependency manifest · فهرستِ وابستگی‌هایِ ساخت (۱٫۲٫۴)
+
+`requirements-release.txt` تنها فهرستِ وابستگیِ `release.yml` است. این فایل `requirements-dev.txt` را
+می‌خواند (یعنی وابستگی‌هایِ زمانِ اجرا + `flet-cli` + `flet-web` + `pyinstaller` + `pytest>=8.4,<9.0`)
+و `pytest-cov`، `pypdf` و `PyYAML` را برایِ تست‌ها اضافه می‌کند. دلیل: گامِ `flet pack` به `flet-cli`
+نیاز دارد؛ نصبِ فقط `requirements-test.txt` باعث می‌شد دروازهٔ تست سبز شود ولی ساخت ابزارش را نداشته باشد.
+
+`release.yml` دو مرحله دارد: jobِ `gate` (نصبِ همین فهرست، `compileall` و کلِ تست‌ها) و سپس `build` که
+`needs: gate` دارد. اگر تستی شکست بخورد، هیچ آرتیفکتی ساخته و هیچ Releaseای منتشر نمی‌شود. `ci.yml`
+همچنان از `requirements-test.txt` استفاده می‌کند (سبک‌تر و بدونِ ابزارِ بسته‌بندی).
 
 ### How to read a failed build log · چطور لاگِ شکسته را بخوانیم
 
@@ -239,10 +250,10 @@ python scripts/make_signing_key.py --passphrase   # writes the private key OUTSI
 Per release (≈ 30 s), after the workflow published the Release:
 
 ```
-python scripts/sign_release.py v1.2.3   # downloads SHA256SUMS.txt, signs it, writes SHA256SUMS.txt.sig
+python scripts/sign_release.py v1.2.4   # downloads SHA256SUMS.txt, signs it, writes SHA256SUMS.txt.sig
 # add --passphrase ONLY if the key file itself is encrypted; this project's key is not, and
 # passing the flag then makes signing fail with "کلید خوانده نشد (رمز اشتباه است یا فایل خراب)".
-# GitHub → Releases → v1.2.3 → Edit → attach SHA256SUMS.txt.sig → Update release
+# GitHub → Releases → v1.2.4 → Edit → attach SHA256SUMS.txt.sig → Update release
 ```
 
 Rules that keep users safe:
@@ -273,11 +284,11 @@ Rules that keep users safe:
 ### مراحل انتشار
 
 ۱. کدِ نهایی روی `main` و **Actions ← CI** سبز.
-۲. نسخه را در `app/version.py` بنویس (مثلاً `1.2.3`) و به `CHANGELOG.md` بخشِ `## [1.2.3]` اضافه کن؛ بعد **شماره‌یِ قبلی**
+۲. نسخه را در `app/version.py` بنویس (مثلاً `1.2.4`) و به `CHANGELOG.md` بخشِ `## [1.2.4]` اضافه کن؛ بعد **شماره‌یِ قبلی**
    را به `RELEASED_VERSIONS` در `tests/test_version_consistency.py` اضافه کن (مستندات باید بتوانند تاریخچه‌یِ واقعی را
    نقل کنند؛ رانرهایِ CI هیچ تگی checkout نمی‌کنند، پس git به‌تنهایی کافی نیست) — **قبل از تگ**، چون
    اولین گامِ ورک‌فلو تگ را با `app/version.py` مقایسه می‌کنه و نخواندنش را رد می‌کنه.
-۳. `git tag -a v1.2.3 -m "v1.2.3" && git push origin v1.2.3`.
+۳. `git tag -a v1.2.4 -m "v1.2.4" && git push origin v1.2.4`.
 ۴. **Actions ← Release builds** روی هر سه سیستم‌عامل: دروازه‌ی وابستگی ← `flet pack` ← Inno Setup
    (ویندوز) ← `scripts/package_release.py`. وقتی همه سبز شدن، Release ساخته می‌شه و همه‌ی فایل‌ها به‌علاوه‌ی
    یک `SHA256SUMS.txt`ِ جامع پیوست می‌شن.
@@ -338,7 +349,7 @@ Releaseِ بی‌امضا فقط صفحه‌ی دانلود را باز می‌�
 
 یک‌بار (فقط یک‌بار): `python scripts/make_signing_key.py --passphrase` (کلیدِ خصوصی بیرون از مخزن
 ساخته می‌شه؛ کلیدِ عمومی چاپ می‌شه) ← آن خط را در `app/branding.py` بگذار و commit کن ← بعد از هر Release:
-`python scripts/sign_release.py v1.2.3` (کلیدِ این ماشین بی‌رمز است؛ اگر بعداً کلیدِ رمزدار ساختی
+`python scripts/sign_release.py v1.2.4` (کلیدِ این ماشین بی‌رمز است؛ اگر بعداً کلیدِ رمزدار ساختی
 فقط همان‌وقت `--passphrase` اضافه کن، وگرنه امضا با «کلید خوانده نشد» می‌شکنه) ← فایلِ
 `SHA256SUMS.txt.sig` را به Release پیوست کن.
 کلیدِ خصوصی را هرگز در گیت/زیپ/چت/ایمیل نذار و چند پشتیبانِ آفلاین ازش داشته باش؛ لو رفت ⇒ کلیدِ تازه +

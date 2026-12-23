@@ -116,18 +116,59 @@ def _stamp() -> str:
     return time.strftime("%Y%m%d-%H%M%S")
 
 
+# فیلدهایِ غیررمزنگاری‌شده‌ای که باز هم نباید در پشتیبانِ اشتراکی بیایند:
+# شماره‌یِ کارت و نامِ صاحبِ کارت (پرداخت) و شناسه‌هایِ شخصیِ مالک.
+_REDACTED_PLAIN_FIELDS = frozenset({
+    "card_to_card_number",
+    "card_to_card_holder_name",
+    "owner_chats",
+})
+_SECRET_FIELD_SUFFIX = "_encrypted"
+
+
 def _strip_secret_fields(raw_json: str) -> str:
-    """فیلدهای رمزنگاری‌شده (``*_encrypted``) رو خالی می‌کنه — پشتیبانِ «بدون اسرار»
-    نباید چیزی داشته باشه که بدون secret.key هم به‌درد نخوره و هم گمراه‌کننده‌ست."""
+    """نسخهٔ قابلِ اشتراکِ ``settings.json`` را می‌سازد (SEC-001).
+
+    سیاستِ پاک‌سازی، دقیق و بسته است:
+
+    * هر کلیدی که به ``_encrypted`` ختم می‌شود خالی می‌شود: توکنِ تلگرام، توکن‌هایِ بله/بله‌پی،
+      provider_token، آدرسِ پروکسی (و یوزر/پسوردِ داخلش)، لینکِ اشتراکِ پروکسی، کشِ آن و کلیدِ API.
+      مقدارِ جایگزین **رشتهٔ خالی** است، نه واژه‌ای مثل «set»؛ وگرنه موقعِ بازگردانی همان واژه
+      به‌عنوانِ توکنِ رمزنگاری‌شده خوانده می‌شود.
+    * شماره/نامِ صاحبِ کارت و شناسه‌هایِ چتِ مالک هم خالی می‌شوند (داده‌یِ شخصی/پرداخت).
+    * بقیهٔ تنظیماتِ عادی (نام، زبان، تنظیماتِ مدل، روش‌هایِ ارسال، …) دست‌نخورده می‌مانند.
+
+    اگر فایلِ تنظیمات JSONِ معتبر نباشد، به‌جایِ برگرداندنِ متنِ خام (که می‌تواند راز داشته باشد)
+    یک شیءِ خالی برمی‌گردد؛ هیچ‌وقت محتوایِ نامعلوم به پشتیبانِ اشتراکی نمی‌رود.
+    """
     try:
         data = json.loads(raw_json)
     except ValueError:
-        return raw_json
-    if isinstance(data, dict):
-        for key in list(data):
-            if key.endswith("_encrypted"):
-                data[key] = ""
+        logger.warning("settings.json برایِ پشتیبانِ بدونِ اسرار قابلِ خواندن نبود؛ نسخهٔ خالی نوشته شد")
+        return "{}"
+    if not isinstance(data, dict):
+        return "{}"
+    for key in list(data):
+        if key.endswith(_SECRET_FIELD_SUFFIX) or key in _REDACTED_PLAIN_FIELDS:
+            data[key] = ""
     return json.dumps(data, ensure_ascii=False, indent=2)
+
+
+def _serialize_for_transfer(data: Path) -> str:
+    """``settings.json`` را برایِ پشتیبانِ «بدونِ اسرار/قابلِ اشتراک» آماده می‌کند.
+
+    ورودی: پوشهٔ داده. خروجی: متنِ JSONِ آماده برایِ نوشتن در زیپ. اگر فایل نباشد ``{}``.
+    این تنها مسیرِ نوشتنِ تنظیمات در ``create_backup(include_secrets=False)`` است تا
+    سیاستِ پاک‌سازی یک‌جا (در ``_strip_secret_fields``) بماند.
+    """
+    path = data / SETTINGS_FILE
+    if not path.is_file():
+        return "{}"
+    try:
+        raw = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise BackupError(f"خواندنِ تنظیمات برایِ پشتیبان ناموفق بود: {exc}") from exc
+    return _strip_secret_fields(raw)
 
 
 def _sqlite_snapshot(src: Path, dst: Path) -> None:
@@ -181,7 +222,15 @@ def create_backup(
 
     ``include_secrets=False``: بدون ``secret.key`` و با فیلدهای رمزنگاری‌شده‌ی خالی
     (توکنِ تلگرام، آدرسِ پروکسی، توکن‌های بله‌پی، …) — مناسب برای اشتراک‌گذاری. پیش‌فرض ``True`` چون
-    بازگردانی روی یه سیستمِ دیگه فقط با کلید ممکنه؛ فایل رو جای امن نگه دار."""
+    بازگردانی روی یه سیستمِ دیگه فقط با کلید ممکنه؛ فایل رو جای امن نگه دار.
+
+    دو قراردادِ جدا (SEC-001):
+
+    * ``include_secrets=True`` (پیش‌فرض، پشتیبانِ کاملِ مالک): ``settings.json`` دست‌نخورده و
+      ``secret.key`` داخلِ زیپ می‌رود. این فایل حاویِ توکن‌ها و کلیدِ رمزنگاری است — جای امن نگهش دار.
+    * ``include_secrets=False`` (قابلِ اشتراک): بدونِ ``secret.key`` و با پاک‌سازیِ
+      ``_serialize_for_transfer``؛ توکن، پروکسی، کلیدِ API و داده‌یِ کارت خالی می‌شود.
+      بعد از بازگردانی، آن فیلدها «تنظیم‌نشده» هستند و باید دوباره وارد شوند."""
     data = _data(data_dir)
     if dest is None:
         backups = data / BACKUP_DIR_NAME
@@ -196,8 +245,11 @@ def create_backup(
         with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as zf:
             settings_path = data / SETTINGS_FILE
             if settings_path.is_file():
-                raw = settings_path.read_text(encoding="utf-8")
-                zf.writestr(SETTINGS_FILE, raw if include_secrets else _strip_secret_fields(raw))
+                if include_secrets:
+                    # پشتیبانِ کاملِ مالک: تنظیمات با رمزنگاری و کلید، برایِ بازگردانیِ کامل.
+                    zf.write(settings_path, SETTINGS_FILE)
+                else:
+                    zf.writestr(SETTINGS_FILE, _serialize_for_transfer(data))
                 files.append(SETTINGS_FILE)
             if include_secrets and (data / KEY_FILE).is_file():
                 zf.write(data / KEY_FILE, KEY_FILE)

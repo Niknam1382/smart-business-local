@@ -18,6 +18,9 @@ from typing import Callable, Optional
 
 logger = logging.getLogger(__name__)
 
+from app.core import model_catalog
+import app.core.model_verify as model_verify
+
 LOG_NAME = "model-diagnose.txt"
 MIN_PLAUSIBLE_BYTES = 1024 * 1024  # کوچک‌ترین GGUFِ واقعی هم از یک مگابایت بیشتر است
 SLOW_REPLY_SECONDS = 90.0
@@ -301,9 +304,23 @@ def run(settings, *, engine_factory: Optional[Callable] = None, write_log: bool 
         return finish()
     steps.append(_step_magic(path))
     if steps[-1].status == "fail":
-        for key, title in (("runtime", "بخشِ اجرایِ مدل"), ("ram", "رمِ آزادِ سیستم"), ("load", "بار شدنِ مدل"), ("reply", "پاسخ‌دادن")):
+        for key, title in (("runtime", "بخشِ اجرای مدل"), ("ram", "رمِ آزادِ سیستم"), ("load", "بار شدنِ مدل"), ("reply", "پاسخ‌دادن")):
             steps.append(Step(key, "skip", title, _SKIP_TEXT))
         return finish()
+    # verify integrity: catalog sha256 for verified entries; show real sha256 for unverified/user-supplied
+    entry = None if (getattr(settings, "model_file_path", "") or "").strip() else model_catalog.get_entry(getattr(settings, "model_id", "") or "")
+    expected_size = entry.expected_size if entry else 0
+    v_ok, v_msg, v_status = model_verify.verify_downloaded_model(path, entry, expected_size)
+    # نتیجهٔ *واقعیِ* مقایسه معیار است، نه «کاتالوگ اثر انگشت دارد». یعنی اثر انگشتِ ناهمخوان
+    # همیشه شکست است؛ حتی اگر کاتالوگ مدل را تأییدشده علامت زده باشد.
+    if not v_ok:
+        steps.append(Step("verify", "fail", "یکپارچگی فایل", f"{v_msg}",
+                          "فایل را پاک کن و از صفحهٔ «هوش مصنوعی» دوباره دانلود کن؛ فایلِ دست‌کاری‌شده اجرا نکن."))
+    elif v_status.label == model_verify.VERIFIED and v_status.matched_sha256:
+        steps.append(Step("verify", "ok", "یکپارچگی فایل", f"{v_msg}", ""))
+    else:
+        note = model_verify.VERIFICATION_NOTES.get(v_status.label, "")
+        steps.append(Step("verify", "warn", "یکپارچگی فایل", f"{v_msg}", note))
     steps.append(_step_runtime(report))
     if steps[-1].status == "fail":
         for key, title in (("ram", "رمِ آزادِ سیستم"), ("load", "بار شدنِ مدل"), ("reply", "پاسخ‌دادن")):

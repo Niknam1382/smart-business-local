@@ -169,6 +169,9 @@ def maybe_offer(page: ft.Page, lang: str, settings, save, pack=None, once: bool 
         else:
             overlay = getattr(page, "overlay", None)
             if isinstance(overlay, list):
+                # در حالتِ بدونِ show_dialog باید open هم روشن شود، وگرنه دیالوگ در overlay
+                # نامرئی می‌ماند و «بعداً»/«هرگز» ظاهراً هیچ کاری نمی‌کنند.
+                dialog.open = True
                 overlay.append(dialog)
                 page.update()
     except Exception:  # noqa: BLE001

@@ -7,7 +7,7 @@
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 ![Python 3.12](https://img.shields.io/badge/python-3.12-blue)
 ![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey)
-![Version](https://img.shields.io/badge/version-1.2.3-informational)
+![Version](https://img.shields.io/badge/version-1.2.4-informational)
 
 </div>
 

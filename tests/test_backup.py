@@ -35,6 +35,36 @@ def _seed(data):
     return data
 
 
+def _seed_with_real_credentials(data):
+    """پوشه‌ی داده‌ی پرشده با اعتبارنامه‌های تشخیصی سنتتیک."""
+    import os
+
+    data.mkdir(parents=True, exist_ok=True)
+    settings = {
+        "user_name": "amir",
+        "language": "fa",
+        "reservation_minutes": 15,
+        "telegram_bot_token_encrypted": "gAAAAAexample_telegram_token",
+        "bale_pay_bot_token_encrypted": "gAAAAAexample_bale_bot_token",
+        "bale_pay_provider_token_encrypted": "gAAAAAexample_bale_provider_token",
+        "telegram_proxy_encrypted": "gAAAAAexample_proxy",
+        "telegram_proxy_sub_url_encrypted": "gAAAAAexample_sub_url",
+        "card_to_card_number": "6037-9911-2233-4455",
+        "card_to_card_holder_name": "امیر رضایی",
+        "owner_chats": '[{"platform": "telegram", "chat_id": "123456789"}]',
+    }
+    (data / "settings.json").write_text(json.dumps(settings, ensure_ascii=False), encoding="utf-8")
+    (data / "secret.key").write_bytes(b"s" * 44)
+    for name in backup.DB_FILES:
+        conn = sqlite3.connect(str(data / name))
+        conn.execute("CREATE TABLE t (v TEXT)")
+        conn.execute("INSERT INTO t (v) VALUES (?)", (f"داده‌ی {name}",))
+        conn.commit()
+        conn.close()
+    os.utime(data / "settings.json")
+    return data
+
+
 def _rows(db_path, table="t"):
     conn = sqlite3.connect(str(db_path))
     try:
@@ -73,8 +103,8 @@ def test_backup_roundtrip(tmp_path):
     zip_path = backup.create_backup(data_dir=data)
     assert zip_path.parent == data / "backups"
     manifest = backup.inspect_backup(zip_path)
-    assert manifest["includes_secrets"] is True
-    assert set(manifest["files"]) == {"settings.json", "secret.key", *backup.DB_FILES}
+    assert manifest.get("includes_secrets") is True
+    assert set(manifest.get("files", [])) == {"settings.json", "secret.key", *backup.DB_FILES}
 
     # خراب کردن داده، بعد بازگردانی
     for name in backup.DB_FILES:
@@ -94,8 +124,10 @@ def test_backup_without_secrets(tmp_path):
     with zipfile.ZipFile(zip_path) as zf:
         assert "secret.key" not in zf.namelist()
         saved = json.loads(zf.read("settings.json").decode("utf-8"))
+    # فیلدِ رازدار باید *خالی* باشد، نه یک واژهٔ وضعیت که موقع بازگردانی توکن حساب شود
     assert saved["api_key_encrypted"] == ""
     assert saved["telegram_bot_token_encrypted"] == ""
+    assert saved["card_to_card_number"] == ""
     assert saved["user_name"] == "سارا"  # فیلدهای غیرمحرمانه می‌مونن
 
 
@@ -369,3 +401,98 @@ def test_restore_cleans_half_written_files_when_the_budget_trips(tmp_path, monke
     with pytest.raises(BackupError):
         backup.restore_backup(zip_path, data_dir=target, safety_backup=False)
     assert list(target.rglob("*.restoring")) == []  # نیمه‌کاره‌ها نمی‌مانند
+
+
+# ----------------------------- SEC-001: evidence that default backups still contain credentials ----
+
+
+def test_default_backup_includes_credentials_and_key(tmp_path):
+    """پشتیبان پیش‌فرض همچنان شامل ``settings.json`` زنده و ``secret.key`` است.
+    این رفتار عمدا حفظ شده است، نه به‌صورت silent خارج شد."""
+    data = tmp_path / "data"
+    _seed_with_real_credentials(data)
+    zip_path = backup.create_backup(data_dir=data)
+    manifest = backup.inspect_backup(zip_path)
+    assert manifest.get("includes_secrets") is True
+    with zipfile.ZipFile(zip_path) as zf:
+        names = zf.namelist()
+        assert "secret.key" in names
+        raw = zf.read("settings.json").decode("utf-8")
+        # اعتبارنامه‌های تشخیصی سنتتیک در فایل پشتیبان پیش‌فرض همچنان دیده می‌شوند
+        assert "gAAAAAexample_telegram_token" in raw
+        assert "gAAAAAexample_bale_bot_token" in raw
+        assert "gAAAAAexample_bale_provider_token" in raw
+        assert "gAAAAAexample_proxy" in raw
+
+
+def test_no_secrets_backup_does_not_include_key_or_credential_values(tmp_path):
+    """پشتیبان بدون اسرار ``secret.key`` را ندارد و مقادیر اعتبارنده را در payload مشاهده نمی‌دهد."""
+    data = tmp_path / "data"
+    _seed_with_real_credentials(data)
+    zip_path = backup.create_backup(tmp_path / "nokeys.zip", include_secrets=False, data_dir=data)
+    manifest = backup.inspect_backup(zip_path)
+    assert manifest.get("includes_secrets") is False
+    with zipfile.ZipFile(zip_path) as zf:
+        assert "secret.key" not in zf.namelist()
+        blob = zf.read("settings.json").decode("utf-8")
+        assert "gAAAAAexample_telegram_token" not in blob
+        assert "gAAAAAexample_bale_bot_token" not in blob
+        assert "gAAAAAexample_bale_provider_token" not in blob
+        assert "gAAAAAexample_proxy" not in blob
+        assert "gAAAAAexample_sub_url" not in blob
+        # هیچ نشانی از ciphertext (gAAAA…) در پشتیبانِ اشتراکی نیست
+        assert "gAAAAA" not in blob
+        # داده‌یِ پرداخت و شناسه‌یِ شخصی هم پاک شده است
+        assert "6037-9911-2233-4455" not in blob and "امیر رضایی" not in blob
+        assert "123456789" not in blob
+
+
+def test_no_secrets_payload_keeps_ordinary_state(tmp_path):
+    """پشتیبان بدون اسرار تنظیمات غیرحساس (مثل نام کاربری) را نگه می‌دارد."""
+    data = tmp_path / "data"
+    _seed_with_real_credentials(data)
+    zip_path = backup.create_backup(tmp_path / "nokeys.zip", include_secrets=False, data_dir=data)
+    with zipfile.ZipFile(zip_path) as zf:
+        saved = json.loads(zf.read("settings.json").decode("utf-8"))
+    assert saved["user_name"] == "amir"
+    assert saved["language"] == "fa"
+    # سیاستِ SEC-001: شماره/نامِ صاحبِ کارت و شناسه‌هایِ چتِ مالک در پشتیبانِ اشتراکی نمی‌آیند
+    assert saved["card_to_card_number"] == ""
+    assert saved["card_to_card_holder_name"] == ""
+    assert saved["owner_chats"] == ""
+
+
+def test_no_secrets_restore_leaves_credentials_empty_on_same_machine(tmp_path):
+    """بازگردانی پشتیبان بدون اسرار روی یک mismachine، اعتبارنامه‌ها را بازن씨엠 نمی‌کند."""
+    data = tmp_path / "data"
+    _seed_with_real_credentials(data)
+    zip_path = backup.create_backup(tmp_path / "nokeys.zip", include_secrets=False, data_dir=data)
+    target = tmp_path / "restored"
+    target.mkdir()
+    backup.restore_backup(zip_path, data_dir=target, safety_backup=False)
+    saved = json.loads((target / "settings.json").read_text(encoding="utf-8"))
+    assert saved["user_name"] == "amir"
+    # «تنظیم‌نشده»، نه واژه‌ای که بعداً به‌عنوانِ ciphertext خوانده شود
+    assert saved["telegram_bot_token_encrypted"] == ""
+    assert saved["bale_pay_bot_token_encrypted"] == ""
+    assert saved["bale_pay_provider_token_encrypted"] == ""
+    assert saved["telegram_proxy_encrypted"] == ""
+    assert saved["card_to_card_number"] == ""
+    # بازگردانی این پشتیبان نباید «set»/«empty» را به‌عنوانِ مقدارِ رمزنگاری‌شده جا بگذارد
+    assert "set" not in saved.values() and "empty" not in saved.values()
+
+
+def test_legacy_secret_backup_restores_credentials_when_key_present(tmp_path):
+    """پشتیبانی که با ``include_secrets=True`` ساخته شده، وقتی کلید در سیستم هدف وجود دارد،
+    اعتبارنامه‌ها را بازگرداند. این سازگاری با نسخه‌های پیشین عمدا حفظ شده است."""
+    data = tmp_path / "data"
+    _seed_with_real_credentials(data)
+    zip_path = backup.create_backup(tmp_path / "withkeys.zip", include_secrets=True, data_dir=data)
+    target = tmp_path / "restored"
+    target.mkdir()
+    backup.restore_backup(zip_path, data_dir=target, safety_backup=False)
+    saved = json.loads((target / "settings.json").read_text(encoding="utf-8"))
+    assert saved["telegram_bot_token_encrypted"] == "gAAAAAexample_telegram_token"
+    assert saved["bale_pay_bot_token_encrypted"] == "gAAAAAexample_bale_bot_token"
+    assert saved["bale_pay_provider_token_encrypted"] == "gAAAAAexample_bale_provider_token"
+    assert (target / "secret.key").read_bytes() == b"s" * 44

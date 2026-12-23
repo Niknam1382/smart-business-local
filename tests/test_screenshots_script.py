@@ -40,7 +40,9 @@ def test_demo_settings_load_as_a_finished_store_install(tmp_path, monkeypatch):
 
 
 def test_commands_are_well_formed():
-    assert sh.capture_command(Path("/x/a.png")) == ["import", "-window", "root", "/x/a.png"]
+    # مسیر را با str(Path(...)) می‌سنجیم تا روی ویندوز (که جداکننده «\\» است) هم درست بماند
+    target = Path("/x/a.png")
+    assert sh.capture_command(target) == ["import", "-window", "root", str(target)]
     assert sh.xvfb_command(["echo", "hi"])[:3] == ["xvfb-run", "-a", "-s"] and sh.xvfb_command(["echo", "hi"])[-2:] == ["echo", "hi"]
     assert sh.app_command(ROOT)[1].endswith("run.py")
 

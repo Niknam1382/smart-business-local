@@ -5,7 +5,7 @@ Smart Business Local is a single-process desktop app (Flet UI) that runs a Teleg
 account. Bale is **not** a messenger any more — it survives only as the **Bale Pay** payment gateway. This document
 describes how the pieces fit and — most importantly — the invariants that keep money and stock safe.
 
-## What this release is (1.2.3)
+## What this release is (1.2.4)
 
 | Cut during development — **not in this code** | What the code does instead |
 |---|---|
@@ -39,7 +39,7 @@ Data folder: `SMART_BUSINESS_DATA_DIR` override → OS default folder (`paths.py
 | `ai_engine.py`, `tool_protocol.py` | `LocalEngine` only (llama-cpp-python, lazily imported; `ChatML`-style prompt, think-block stripping, `chat_tools()` returning a `ToolTurn`, `self_test()`). `engine_readiness()` is the single "is the AI ready?" gate used by the home page, the quick-start card and the troubleshooter. There is **no** `ApiEngine` any more. |
 | `hardware.py` | Reads RAM / cores / CPU model / GPU name+VRAM / free disk (each probe independent, cached, never crashes the screen). |
 | `model_catalog.py` | The six pinned GGUF models (size, sha256, min/good RAM, quality & speed stars, three source URLs), `fit_state()`, `ranked_for()`, `recommend()`, `reason_for()`, `auto_context_tokens()`, `auto_threads()`. RAM is deliberately discounted to 85 %. |
-| `downloader.py` | Resumable GGUF download: `.part` + `.part.meta`, HTTP `Range`, cancel, per-source fallback, **SHA-256 verification** (a mismatch is deleted and refused), atomic rename, `is_downloaded()` GGUF-magic/size check, `verify_file()`, `delete_model()`. | Since 1.2.3 cancel is honoured while connecting and on every read (1-second socket polls via `read1`, so no bytes are lost), and the `.part` file survives a cancel.
+| `downloader.py` | Resumable GGUF download: `.part` + `.part.meta`, HTTP `Range`, cancel, per-source fallback, **SHA-256 verification** (a mismatch is deleted and refused), atomic rename, `is_downloaded()` GGUF-magic/size check, `verify_file()`, `delete_model()`. | Since 1.2.4 cancel is honoured while connecting and on every read (1-second socket polls via `read1`, so no bytes are lost), and the `.part` file survives a cancel.
 | `model_diagnose.py` | The "Check the model" report: file → GGUF header → runtime → load → short reply, never raises. `explain()` maps raw llama.cpp errors to plain Persian plus a next step and is also used by `ai_engine` (GPU load failure falls back to CPU once, `LocalEngine.fallback_note`). Tiny models (<1B) get `simple_mode`, which turns the tool protocol off in `ConversationPipeline._qa_enabled`. Writes `logs/model-diagnose.txt`. |
 | `prompt_kit.py` | Central prompt system: the owner's persona + five non-removable guardrail segments (limits / menu map / tone / privacy / safety) + live catalog & FAQ context; `owner_prompt_warnings()` and `segment_summary()` for the UI. |
 | `receipts.py` | Parses a card-to-card receipt (Persian/Arabic digits, amount runs, trace code, last-4, date) and compares it with the order total — advisory only, never a decision. |

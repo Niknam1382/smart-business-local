@@ -63,7 +63,8 @@ def test_build_does_not_crash_and_starts_stopped(tmp_path):
 
 
 def test_connect_screen_explains_the_small_credit_line_in_the_bio(tmp_path):
-    for lang, expected in (("fa", "خطِ کوچکِ اعتبار"), ("en", "credit line")):
+    # ۱٫۲٫۴: متنِ یادداشت در ۱٫۲٫۳ بازنویسی شد؛ تست با عبارتِ قدیمی می‌ماند و می‌شکست.
+    for lang, expected in (("fa", "آدرسِ مخزنِ پروژه"), ("en", "repository link")):
         settings, manager = make_env(tmp_path)
         control, cleanup = bot_connect.build(FakePage(), lang, settings, lambda: None, manager)
         note = find(control, "bots_credit_note")

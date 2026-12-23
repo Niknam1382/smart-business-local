@@ -1,0 +1,21 @@
+# وابستگی‌هایِ کاملِ ساختِ نسخه (release) — هم تست، هم بسته‌بندی.
+#
+# چرا این فایل هست: release.yml قبلاً فقط `requirements-test.txt` را نصب می‌کرد. آن فایل
+# عمداً flet-cli / flet-web / pyinstaller را ندارد، در حالی که build بعداً `flet pack` را اجرا
+# می‌کند. نتیجه: دروازه‌ی تست سبز/قرمز می‌شد ولی گامِ ساخت ابزارش را نداشت.
+#
+# این فایل یک manifestِ واحد برایِ هر دو گام است:
+#   * requirements-dev.txt → خودِ requirements.txt (وابستگی‌هایِ زمانِ اجرا: flet, flet-desktop,
+#     llama-cpp-python, aiogram, segno, fpdf2, uharfbuzz, fontTools) + flet-cli + flet-web +
+#     pyinstaller + pytest (پین‌شده به <9) + Pillow + fonttools
+#   * وابستگی‌هایِ اضافیِ فقط-تست که در requirements-test.txt هستند و در requirements.txt نیستند.
+#
+# هیچ بستهٔ تکراری یا متناقضی این‌جا نوشته نمی‌شود؛ نسخه‌ها فقط در همان دو فایل مبدأ نگه‌داری می‌شوند.
+-r requirements-dev.txt
+
+# گزارشِ پوشش در دروازه‌ی تست (مثلِ ci.yml)
+pytest-cov>=5.0
+# تست‌هایِ PDF فاکتور را می‌خوانند (پایتونِ خالص)
+pypdf>=4.0.0
+# تست‌هایِ متادیتای مخزن و گردش‌کارهایِ امنیتی YAML را parse می‌کنند
+PyYAML>=6.0

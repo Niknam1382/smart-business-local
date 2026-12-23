@@ -155,8 +155,9 @@ def test_reject_tells_the_customer_what_happened_and_about_the_money(tmp_path, t
         fire(find(control, f"reject_{oid}"), "on_click")
         assert orders.get(oid).status == "rejected"
         assert products.get(pid).stock_quantity == 5, "ردِ سفارش موجودی رو دست نمی‌زنه"
-        assert wait_until(lambda: any("تایید نشد" in m for m in tg.sent_to(10)))
-        text = [m for m in tg.sent_to(10) if "تایید نشد" in m][-1]
+        # متنِ مشتری در ۱٫۲٫۳ با «تأیید» (همزه‌دار) است: «متأسفانه فروشنده سفارش #… رو تأیید نکرد»
+        assert wait_until(lambda: any("تأیید نکرد" in m for m in tg.sent_to(10)))
+        text = [m for m in tg.sent_to(10) if "تأیید نکرد" in m][-1]
         assert f"#{oid}" in text and "برمی‌گردونه" in text and "گوشی" in text
         assert "مشتری اطلاع داده شد" in collect_text(control)
     finally:

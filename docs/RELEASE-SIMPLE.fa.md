@@ -9,7 +9,7 @@
 ## قدمِ ۱ — کامیت
 
 1. پوشه‌یِ پروژه رو توی GitHub Desktop باز کن.
-2. همه‌یِ فایل‌هایِ تغییرکرده رو ببین، پیامِ کامیت بنویس: `Release 1.2.3`.
+2. همه‌یِ فایل‌هایِ تغییرکرده رو ببین، پیامِ کامیت بنویس: `Release 1.2.4`.
 3. **Commit to main** و بعد **Push origin** رو بزن.
 
 ## قدمِ ۲ — صبر کن CI سبز بشه
@@ -26,7 +26,7 @@ PowerShell رو باز کن، توی پوشه‌یِ پروژه، و بنویس:
 powershell -ExecutionPolicy Bypass -File scripts\release.ps1
 ```
 
-اسکریپت خودش چک می‌کنه پوشه تمیزه، همه‌چیز push شده و CI سبزه؛ بعد تگِ `v1.2.3` رو می‌سازه و می‌فرسته. اگه فقط
+اسکریپت خودش چک می‌کنه پوشه تمیزه، همه‌چیز push شده و CI سبزه؛ بعد تگِ `v1.2.4` رو می‌سازه و می‌فرسته. اگه فقط
 می‌خوای ببینی چی کار می‌کنه و چیزی عوض نشه: همین دستور رو با `-DryRun` آخرش بزن. این حالت همه‌ی شش قدم رو فقط چاپ می‌کنه (تگ نمی‌زنه، چیزی نمی‌فرسته) و هر مشکلی که یه اجرای واقعی رو متوقف می‌کرد با «a real run would stop here» نشون می‌ده. اگه با `-Sign` اجراش کنی و کلیدِ امضا پیدا نشه، همین‌جا می‌فهمی، قبل از تگ‌زدن.
 
 ## قدمِ ۴ — منتظرِ ساختِ فایل‌ها بمون و بررسی کن
@@ -44,7 +44,7 @@ powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Sign -KeyPath D:\k
 `SHA256SUMS.txt.sig` رو دستی پیوست کنی: صفحه‌یِ Release ← **Edit** ← فایل رو بکش داخلش ← **Update release**.
 اگه امضا نکنی چیزی خراب نمی‌شه؛ فقط «نصبِ یک‌کلیکی» برایِ همین نسخه کار نمی‌کنه و برنامه کاربر رو به صفحه‌یِ دانلود می‌بره.
 
-آخرین کار: `python scripts\check_release.py v1.2.3` رو بزن؛ باید همه‌چیز «هست» باشه.
+آخرین کار: `python scripts\check_release.py v1.2.4` رو بزن؛ باید همه‌چیز «هست» باشه.
 
 ---
 
@@ -55,7 +55,7 @@ powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Sign -KeyPath D:\k
 | `There are uncommitted changes` | فایلِ کامیت‌نشده داری | قدمِ ۱ رو کامل کن |
 | `Your copy is N commit(s) behind GitHub` | نسخه‌یِ GitHub جلوتره | توی GitHub Desktop **Pull origin** رو بزن |
 | `CI is not green` | تست‌ها شکست خورده | توی Actions روی ردیفِ قرمز برو، مرحله‌یِ قرمز رو باز کن و متنِ خطا رو برایِ پشتیبان بفرست |
-| `Tag v1.2.3 already exists` | این نسخه قبلاً تگ خورده | اگه واقعاً می‌خوای دوباره منتشرش کنی: دستور رو با `-Force` بزن |
+| `Tag v1.2.4 already exists` | این نسخه قبلاً تگ خورده | اگه واقعاً می‌خوای دوباره منتشرش کنی: دستور رو با `-Force` بزن |
 | `The Release did not get all files within 50 minutes` | یکی از بیلدها شکسته | توی Actions مرحله‌یِ قرمز رو ببین؛ بعد از درست‌شدن دوباره با `-Force` تگ رو بزن |
 | `check_release.py reports something missing` | فایلی کمه | همون فایل رو که اسمش اومده توی Actions دنبال کن؛ فقط امضا کم باشه عادیه |
 | `Private key not found` | مسیرِ کلید غلطه | مسیرِ درستِ فایلِ `.pem` رو با `-KeyPath` بده |
@@ -68,10 +68,10 @@ powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Sign -KeyPath D:\k
 
 1. توی GitHub Desktop قدمِ ۱ رو انجام بده و توی سایت، تبِ **Actions** سبز شدنِ CI رو ببین.
 2. صفحه‌یِ مخزن ← سمتِ راست **Releases** ← **Draft a new release**.
-3. **Choose a tag** رو بزن، بنویس `v1.2.3` و **Create new tag on publish** رو انتخاب کن. هدفِ تگ باید شاخه‌یِ `main` باشه.
-4. عنوانِ Release رو `v1.2.3` بذار و **Publish release** رو بزن؛ ساختِ فایل‌ها از همین‌جا شروع می‌شه (تب Actions ← «Release builds»).
+3. **Choose a tag** رو بزن، بنویس `v1.2.4` و **Create new tag on publish** رو انتخاب کن. هدفِ تگ باید شاخه‌یِ `main` باشه.
+4. عنوانِ Release رو `v1.2.4` بذار و **Publish release** رو بزن؛ ساختِ فایل‌ها از همین‌جا شروع می‌شه (تب Actions ← «Release builds»).
 5. بعد از ۱۰ تا ۲۰ دقیقه فایل‌ها روی صفحه‌یِ Release هستن. امضا فقط روی کامپیوترِ خودت ممکنه (کلید نباید بره روی GitHub):
-   `python scripts\sign_release.py v1.2.3`، بعد **Edit** ← فایلِ `SHA256SUMS.txt.sig` رو بکش ← **Update release**.
+   `python scripts\sign_release.py v1.2.4`، بعد **Edit** ← فایلِ `SHA256SUMS.txt.sig` رو بکش ← **Update release**.
 
 ## امضایِ خودکار در CI (اختیاری؛ پیش‌فرض: خاموش)
 

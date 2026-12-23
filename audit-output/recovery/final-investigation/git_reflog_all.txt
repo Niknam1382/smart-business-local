@@ -1,0 +1,434 @@
+b7761ec refs/remotes/origin/HEAD@{0}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{1}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{2}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{3}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{4}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{5}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{6}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{7}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{8}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{9}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{10}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{11}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{12}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{13}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{14}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{15}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{16}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{17}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{18}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{19}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{20}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{21}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{22}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{23}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{24}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{25}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{26}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{27}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{28}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{29}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{30}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{31}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{32}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{33}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{34}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{35}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{36}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{37}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{38}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{39}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{40}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{41}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{42}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{43}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{44}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{45}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{46}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{47}: remote set-head
+b7761ec refs/remotes/origin/HEAD@{48}: remote set-head
+b7761ec refs/remotes/origin/main@{0}: update by push
+b7761ec refs/heads/main@{0}: commit: update
+b7761ec HEAD@{0}: commit: update
+c950bb0 refs/remotes/origin/HEAD@{49}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{50}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{51}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{52}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{53}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{54}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{55}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{56}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{57}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{58}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{59}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{60}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{61}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{62}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{63}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{64}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{65}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{66}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{67}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{68}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{69}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{70}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{71}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{72}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{73}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{74}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{75}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{76}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{77}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{78}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{79}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{80}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{81}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{82}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{83}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{84}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{85}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{86}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{87}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{88}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{89}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{90}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{91}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{92}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{93}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{94}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{95}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{96}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{97}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{98}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{99}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{100}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{101}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{102}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{103}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{104}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{105}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{106}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{107}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{108}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{109}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{110}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{111}: remote set-head
+c950bb0 refs/remotes/origin/HEAD@{112}: remote set-head
+c950bb0 refs/remotes/origin/main@{1}: update by push
+c950bb0 refs/heads/main@{1}: commit: update
+c950bb0 HEAD@{1}: commit: update
+e9c6442 refs/remotes/origin/HEAD@{113}: remote set-head
+e9c6442 refs/remotes/origin/HEAD@{114}: remote set-head
+e9c6442 refs/remotes/origin/HEAD@{115}: remote set-head
+e9c6442 refs/remotes/origin/HEAD@{116}: remote set-head
+e9c6442 refs/remotes/origin/HEAD@{117}: remote set-head
+e9c6442 refs/remotes/origin/HEAD@{118}: remote set-head
+e9c6442 refs/remotes/origin/HEAD@{119}: remote set-head
+e9c6442 refs/remotes/origin/HEAD@{120}: remote set-head
+e9c6442 refs/remotes/origin/HEAD@{121}: remote set-head
+e9c6442 refs/remotes/origin/HEAD@{122}: remote set-head
+e9c6442 refs/remotes/origin/main@{2}: update by push
+e9c6442 refs/heads/main@{2}: commit: Update update_banner.py
+e9c6442 HEAD@{2}: commit: Update update_banner.py
+7a3c45f refs/remotes/origin/HEAD@{123}: remote set-head
+7a3c45f refs/remotes/origin/main@{3}: update by push
+7a3c45f refs/heads/main@{3}: commit: bug fix
+7a3c45f HEAD@{3}: commit: bug fix
+d499ebf refs/remotes/origin/HEAD@{124}: remote set-head
+d499ebf refs/remotes/origin/main@{4}: update by push
+d499ebf refs/heads/main@{4}: commit: 1.2.1
+d499ebf HEAD@{4}: commit: 1.2.1
+72ec4ad refs/remotes/origin/HEAD@{125}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{126}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{127}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{128}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{129}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{130}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{131}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{132}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{133}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{134}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{135}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{136}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{137}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{138}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{139}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{140}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{141}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{142}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{143}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{144}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{145}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{146}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{147}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{148}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{149}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{150}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{151}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{152}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{153}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{154}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{155}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{156}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{157}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{158}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{159}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{160}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{161}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{162}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{163}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{164}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{165}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{166}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{167}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{168}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{169}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{170}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{171}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{172}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{173}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{174}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{175}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{176}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{177}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{178}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{179}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{180}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{181}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{182}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{183}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{184}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{185}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{186}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{187}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{188}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{189}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{190}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{191}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{192}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{193}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{194}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{195}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{196}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{197}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{198}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{199}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{200}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{201}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{202}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{203}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{204}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{205}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{206}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{207}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{208}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{209}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{210}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{211}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{212}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{213}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{214}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{215}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{216}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{217}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{218}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{219}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{220}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{221}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{222}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{223}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{224}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{225}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{226}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{227}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{228}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{229}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{230}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{231}: remote set-head
+72ec4ad refs/remotes/origin/HEAD@{232}: remote set-head
+72ec4ad refs/remotes/origin/main@{5}: update by push
+72ec4ad refs/heads/main@{5}: commit: c
+72ec4ad HEAD@{5}: commit: c
+5d0b5d3 refs/remotes/origin/HEAD@{233}: remote set-head
+5d0b5d3 refs/remotes/origin/HEAD@{234}: remote set-head
+5d0b5d3 refs/remotes/origin/HEAD@{235}: remote set-head
+5d0b5d3 refs/remotes/origin/HEAD@{236}: remote set-head
+5d0b5d3 refs/remotes/origin/HEAD@{237}: remote set-head
+5d0b5d3 refs/remotes/origin/main@{6}: update by push
+5d0b5d3 refs/heads/main@{6}: commit: docs: the content file carries the right date
+5d0b5d3 HEAD@{6}: commit: docs: the content file carries the right date
+a922478 refs/remotes/origin/main@{7}: update by push
+a922478 refs/heads/main@{7}: commit: fix: the signing command in the docs no longer asks for a passphrase that does not exist
+a922478 HEAD@{7}: commit: fix: the signing command in the docs no longer asks for a passphrase that does not exist
+b2862a2 refs/remotes/origin/main@{8}: update by push
+b2862a2 refs/heads/main@{8}: commit: release: 1.1.0 — the eight reported problems, measured and documented
+b2862a2 HEAD@{8}: commit: release: 1.1.0 — the eight reported problems, measured and documented
+ce2544b refs/heads/main@{9}: commit: fix: every screen now speaks the same visual language
+ce2544b HEAD@{9}: commit: fix: every screen now speaks the same visual language
+2aab3e6 refs/heads/main@{10}: commit: feat: the GPU acceleration card, and the tests that replace the stalled agents
+2aab3e6 HEAD@{10}: commit: feat: the GPU acceleration card, and the tests that replace the stalled agents
+e66c1f3 worktrees/tmp-baseline/HEAD@{0}: 
+e66c1f3 refs/heads/main@{11}: commit: feat: foundations for the eight fixes (window API already done)
+e66c1f3 HEAD@{11}: commit: feat: foundations for the eight fixes (window API already done)
+f0a3e7c refs/heads/main@{12}: commit: fix: the ✕ really closes or minimizes now (Flet 1.0 async window API)
+f0a3e7c HEAD@{12}: commit: fix: the ✕ really closes or minimizes now (Flet 1.0 async window API)
+d132419 refs/remotes/origin/HEAD@{238}: remote set-head
+d132419 refs/remotes/origin/HEAD@{239}: remote set-head
+d132419 refs/remotes/origin/main@{9}: update by push
+d132419 refs/heads/main@{13}: commit: feat: Bale is a first-class messenger for the four features that were left behind
+d132419 HEAD@{13}: commit: feat: Bale is a first-class messenger for the four features that were left behind
+d8045e5 refs/remotes/origin/HEAD@{240}: remote set-head
+d8045e5 refs/remotes/origin/HEAD@{241}: remote set-head
+d8045e5 refs/remotes/origin/HEAD@{242}: remote set-head
+d8045e5 refs/remotes/origin/main@{10}: update by push
+d8045e5 refs/heads/main@{14}: commit: docs: every sentence that still said "Bale cannot chat" is gone
+d8045e5 HEAD@{14}: commit: docs: every sentence that still said "Bale cannot chat" is gone
+ab19d20 refs/remotes/origin/HEAD@{243}: remote set-head
+ab19d20 refs/remotes/origin/main@{11}: update by push
+ab19d20 refs/heads/main@{15}: commit: fix: the signing command in the docs no longer asks for a passphrase that does not exist
+ab19d20 HEAD@{15}: commit: fix: the signing command in the docs no longer asks for a passphrase that does not exist
+d00c3ea refs/remotes/origin/main@{12}: update by push
+d00c3ea refs/heads/main@{16}: commit: fix: the Release page gets written, not appended to
+d00c3ea HEAD@{16}: commit: fix: the Release page gets written, not appended to
+15ab529 refs/remotes/origin/HEAD@{244}: remote set-head
+15ab529 refs/remotes/origin/main@{13}: update by push
+15ab529 refs/heads/main@{17}: commit: fix: make the new tests runnable in CI, and stop calling Bale "not a messenger"
+15ab529 HEAD@{17}: commit: fix: make the new tests runnable in CI, and stop calling Bale "not a messenger"
+97cd149 refs/remotes/origin/main@{14}: update by push
+97cd149 refs/heads/main@{18}: commit: docs: the suite is 2206 tests in 107 files
+97cd149 HEAD@{18}: commit: docs: the suite is 2206 tests in 107 files
+6a7d9c8 refs/heads/main@{19}: commit: fix: read the close event from WindowEvent.type, not only from name
+6a7d9c8 HEAD@{19}: commit: fix: read the close event from WindowEvent.type, not only from name
+43f6e01 refs/remotes/origin/main@{15}: update by push
+43f6e01 refs/heads/main@{20}: commit: feat: answer completely, export reports, talk on Bale, and close the release gaps
+43f6e01 HEAD@{20}: commit: feat: answer completely, export reports, talk on Bale, and close the release gaps
+b07a785 refs/remotes/origin/HEAD@{245}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{246}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{247}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{248}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{249}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{250}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{251}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{252}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{253}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{254}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{255}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{256}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{257}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{258}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{259}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{260}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{261}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{262}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{263}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{264}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{265}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{266}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{267}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{268}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{269}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{270}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{271}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{272}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{273}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{274}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{275}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{276}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{277}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{278}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{279}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{280}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{281}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{282}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{283}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{284}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{285}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{286}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{287}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{288}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{289}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{290}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{291}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{292}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{293}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{294}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{295}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{296}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{297}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{298}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{299}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{300}: remote set-head
+b07a785 refs/remotes/origin/HEAD@{301}: remote set-head
+b07a785 refs/remotes/origin/main@{16}: update by push
+b07a785 refs/heads/main@{21}: commit: fix: let the signing script finish on a Windows console
+b07a785 HEAD@{21}: commit: fix: let the signing script finish on a Windows console
+4f66acc refs/remotes/origin/HEAD@{302}: remote set-head
+4f66acc refs/remotes/origin/main@{17}: update by push
+4f66acc refs/heads/main@{22}: commit: feat: sell only physical goods, and let shops import their catalog from Excel
+4f66acc HEAD@{22}: commit: feat: sell only physical goods, and let shops import their catalog from Excel
+93367f4 refs/remotes/origin/HEAD@{303}: remote set-head
+93367f4 refs/remotes/origin/HEAD@{304}: remote set-head
+93367f4 refs/remotes/origin/HEAD@{305}: remote set-head
+93367f4 refs/remotes/origin/HEAD@{306}: remote set-head
+93367f4 refs/remotes/origin/HEAD@{307}: remote set-head
+93367f4 refs/remotes/origin/HEAD@{308}: remote set-head
+93367f4 refs/remotes/origin/HEAD@{309}: remote set-head
+93367f4 refs/remotes/origin/HEAD@{310}: remote set-head
+93367f4 refs/remotes/origin/HEAD@{311}: remote set-head
+93367f4 refs/remotes/origin/HEAD@{312}: remote set-head
+93367f4 refs/remotes/origin/HEAD@{313}: remote set-head
+93367f4 refs/remotes/origin/HEAD@{314}: remote set-head
+93367f4 refs/remotes/origin/main@{18}: update by push
+93367f4 refs/heads/main@{23}: commit: fix: stop a lost runner from locking the release pipeline
+93367f4 HEAD@{23}: commit: fix: stop a lost runner from locking the release pipeline
+aec2b27 refs/remotes/origin/HEAD@{315}: remote set-head
+aec2b27 refs/remotes/origin/HEAD@{316}: remote set-head
+aec2b27 refs/remotes/origin/main@{19}: update by push
+aec2b27 refs/heads/main@{24}: commit: chore: rotate the update signing key to the new pair
+aec2b27 HEAD@{24}: commit: chore: rotate the update signing key to the new pair
+4283e88 refs/remotes/origin/HEAD@{317}: remote set-head
+4283e88 refs/remotes/origin/main@{20}: update by push
+4283e88 refs/heads/main@{25}: commit: fix: keep the model storage rule honest on every platform
+4283e88 HEAD@{25}: commit: fix: keep the model storage rule honest on every platform
+12d71cf refs/remotes/origin/HEAD@{318}: remote set-head
+12d71cf refs/remotes/origin/main@{21}: update by push
+12d71cf refs/heads/main@{26}: commit: feat: store models on the drive the app was installed to
+12d71cf HEAD@{26}: commit: feat: store models on the drive the app was installed to
+f907c0c refs/remotes/origin/HEAD@{319}: remote set-head
+f907c0c refs/remotes/origin/main@{22}: update by push
+f907c0c refs/heads/main@{27}: commit (amend): fix: the Windows installer failed shortcut creation on every machine
+f907c0c HEAD@{27}: commit (amend): fix: the Windows installer failed shortcut creation on every machine
+f06a4c3 refs/heads/main@{28}: commit: fix: unblock model downloads, real skip for the AI step, honest CUDA state
+f06a4c3 HEAD@{28}: commit: fix: unblock model downloads, real skip for the AI step, honest CUDA state
+ba10fed refs/remotes/origin/HEAD@{320}: remote set-head
+ba10fed refs/remotes/origin/HEAD@{321}: remote set-head
+ba10fed refs/remotes/origin/main@{23}: update by push
+ba10fed refs/heads/main@{29}: commit: chore: rotate the update signing key
+ba10fed HEAD@{29}: commit: chore: rotate the update signing key
+53a4379 refs/remotes/origin/HEAD@{322}: remote set-head
+53a4379 refs/remotes/origin/HEAD@{323}: remote set-head
+53a4379 refs/remotes/origin/HEAD@{324}: remote set-head
+53a4379 refs/remotes/origin/HEAD@{325}: remote set-head
+53a4379 refs/remotes/origin/HEAD@{326}: fetch
+53a4379 refs/remotes/origin/main@{24}: update by push
+53a4379 refs/heads/main@{30}: commit: docs: fix the punctuation in the new download-failure guide line
+53a4379 HEAD@{30}: commit: docs: fix the punctuation in the new download-failure guide line
+d4bb3d1 refs/heads/main@{31}: commit: fix: unblock model downloads, real skip for the AI step, honest CUDA state
+d4bb3d1 HEAD@{31}: commit: fix: unblock model downloads, real skip for the AI step, honest CUDA state
+c5fd7cc refs/heads/main@{32}: Branch: renamed refs/heads/v1.0.0-clean to refs/heads/main
+c5fd7cc HEAD@{32}: Branch: renamed refs/heads/v1.0.0-clean to refs/heads/main
+c5fd7cc refs/heads/main@{33}: commit: chore: CI, release workflow, issue templates and repo hygiene
+c5fd7cc HEAD@{34}: commit: chore: CI, release workflow, issue templates and repo hygiene
+12aa94a refs/heads/main@{34}: commit: docs: bilingual README, one changelog entry, and the operator docs
+12aa94a HEAD@{35}: commit: docs: bilingual README, one changelog entry, and the operator docs
+8d492ac refs/heads/main@{35}: commit: test: 1970 automated tests over fake Telegram and a fake gateway
+8d492ac HEAD@{36}: commit: test: 1970 automated tests over fake Telegram and a fake gateway
+a3a6167 refs/heads/main@{36}: commit (initial): feat: the app — local AI, button shop, payments, shipping, finance
+a3a6167 HEAD@{37}: commit (initial): feat: the app — local AI, button shop, payments, shipping, finance
+fc8abd4 refs/heads/legacy-history@{0}: branch: Created from main
+fc8abd4 HEAD@{38}: commit: release: 1.1.0 — docs, bilingual README and the measured numbers
+e9de903 HEAD@{39}: commit: feat: shipping methods, delivery status, a payment-status card, global search
+e7c90b3 HEAD@{40}: commit: chore: newer actions, a CJK guard, an honest model-path message and a rules template
+f98e7fe HEAD@{41}: commit: release: 1.0.1 with the update signing key embedded
+5b88e50 HEAD@{42}: commit: release: build Windows and Linux artifacts only, drop the macOS binary
+8e51fde HEAD@{43}: commit (initial): v1.0.0

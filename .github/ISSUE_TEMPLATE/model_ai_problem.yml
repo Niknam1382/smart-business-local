@@ -36,7 +36,7 @@ body:
     id: version
     attributes:
       label: "نسخهٔ برنامه و سیستم‌عامل | App version and OS"
-      placeholder: "1.2.3 / Windows 11"
+      placeholder: "1.2.4 / Windows 11"
     validations:
       required: true
   - type: textarea

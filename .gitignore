@@ -11,6 +11,9 @@ dist/
 release/
 *.spec
 
+# پوشه‌ی داده‌ی اجرای محلی روی لپ‌تاپ (scripts/run_local.ps1) — داده‌ی کاربر، هرگز کامیت نشه
+.local-data/
+
 # داده‌ی محلی کاربر — هیچ‌وقت نباید کامیت بشه (هر چیزی که app/core/paths.py در پوشه‌ی داده می‌نویسه)
 settings.json
 settings.corrupt-*.json
